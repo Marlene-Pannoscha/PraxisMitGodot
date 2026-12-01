@@ -1,3 +1,4 @@
+using PraxisSimulation.Core;
 using System.Collections.Concurrent;
 using System.Net.WebSockets;
 using System.Text;
@@ -11,16 +12,20 @@ public partial class SimulationBridge : Node
 {
     [Signal] public delegate void ZustandGeaendertEventHandler(GDictionary zustand);
     [Signal] public delegate void EreignisAufgetretenEventHandler(GDictionary ereignis);
+    private const double OeffnungsdauerMinuten = 480.0;
     private const double Basisgeschwindigkeit = 60.0;
     private readonly ClientWebSocket socket = new();
     private readonly ConcurrentQueue<string> nachrichten = new();
     private readonly SemaphoreSlim senden = new(1, 1);
     private readonly GArray ereignisse = new();
+    private StationsAuswertung.Lauf stationslauf = new();
     private CancellationTokenSource? empfangAbbrechen;
     private bool verbunden;
     private bool laeuft;
     private bool abgeschlossen;
     private double zeit;
+    private double oeffnungsdauer = OeffnungsdauerMinuten;
+    private double laufdauer = OeffnungsdauerMinuten;
     private double geschwindigkeit = 1;
     private int lauf;
     private string status = "Nicht verbunden";
@@ -76,6 +81,7 @@ public partial class SimulationBridge : Node
     {
         if (laeuft) Senden(new { type = "stop" });
         ereignisse.Clear();
+        stationslauf = new();
         zeit = 0;
         laeuft = abgeschlossen = false;
         lauf++;
@@ -93,6 +99,8 @@ public partial class SimulationBridge : Node
     public void Fortschalten(double delta) { }
     public GDictionary ZustandLesen() => StatusDaten();
     public GArray DarstellungsplanLesen() => ereignisse;
+    public GDictionary StationsberichtLesen() =>
+        StationsberichtBridge.Darstellen(stationslauf.Abschliessen(Math.Max(zeit, laufdauer), oeffnungsdauer));
 
     private async Task EmpfangenAsync(CancellationToken cancellationToken)
     {
@@ -132,7 +140,10 @@ public partial class SimulationBridge : Node
                 break;
             case "started":
                 ereignisse.Clear();
+                stationslauf = new();
                 zeit = 0;
+                oeffnungsdauer = Zahl(wurzel, "oeffnungsdauer", OeffnungsdauerMinuten);
+                laufdauer = Zahl(wurzel, "laufdauer", oeffnungsdauer);
                 laeuft = true;
                 abgeschlossen = false;
                 lauf++;
@@ -149,6 +160,7 @@ public partial class SimulationBridge : Node
                 if (!wurzel.TryGetProperty("data", out var daten)) break;
                 var ereignis = EreignisDaten(daten);
                 ereignisse.Add(ereignis);
+                stationslauf.Erfassen(StationsberichtBridge.EreignisLesen(ereignis));
                 EmitSignal(SignalName.EreignisAufgetreten, ereignis);
                 ZustandMelden();
                 break;
@@ -205,7 +217,8 @@ public partial class SimulationBridge : Node
     {
         ["zeit"] = zeit, ["geschwindigkeit"] = geschwindigkeit, ["laeuft"] = laeuft,
         ["abgeschlossen"] = abgeschlossen, ["ereigniszahl"] = ereignisse.Count,
-        ["lauf"] = lauf, ["dauer"] = 480.0, ["oeffnungsdauer"] = 480.0,
+        ["lauf"] = lauf, ["dauer"] = laufdauer, ["oeffnungsdauer"] = oeffnungsdauer,
+        ["belegung"] = StationsberichtBridge.BelegungDarstellen(stationslauf),
         ["verbunden"] = verbunden, ["status"] = status
     };
 

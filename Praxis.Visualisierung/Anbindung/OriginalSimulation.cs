@@ -42,6 +42,13 @@ public static class OriginalSimulation
     public static int Seed => (int)Wert("RANDOM_SEED");
     public static double Oeffnungsdauer => (double)Wert("SIMULATIONSDAUER");
 
+    internal static void OeffnungsdauerSetzen(double minuten)
+    {
+        var eigenschaft = Typ("SimulationKonfiguration").GetProperty("SIMULATIONSDAUER", BindingFlags.Public | BindingFlags.Static)
+            ?? throw new MissingMemberException("Originalkonfiguration: SIMULATIONSDAUER");
+        eigenschaft.SetValue(null, minuten);
+    }
+
     // Momentaufnahme der bereits vom Kern geladenen Werte. Keine zweite JSON-Auswertung in Godot.
     // Im dynamischen Betrieb sind dies Stammrollenzahlen; gemeinsame Faehigkeiten stehen im Einsatzplan.
     public static IReadOnlyDictionary<string, int> PersonalzahlenLesen() => new Dictionary<string, int>

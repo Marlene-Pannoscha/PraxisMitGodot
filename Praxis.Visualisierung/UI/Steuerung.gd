@@ -57,7 +57,7 @@ static func bauen(haupt: Control) -> void:
 	haupt.add_child(steuerung)
 	haupt.play_button = _button("Start", Vector2(100, 44))
 	STIL.primaer(haupt.play_button)
-	haupt.play_button.pressed.connect(haupt._start_pause)
+	haupt.play_button.pressed.connect(haupt._wiedergabe_angefordert)
 	steuerung.add_child(haupt.play_button)
 	haupt.reset_button = _button("Reset", Vector2(86, 44))
 	haupt.reset_button.tooltip_text = "Aktuellen Simulationslauf zurücksetzen"
@@ -74,7 +74,7 @@ static func bauen(haupt: Control) -> void:
 	haupt.speed_slider.max_value = 5.0
 	haupt.speed_slider.step = 0.25
 	haupt.speed_slider.value = 1.0
-	haupt.speed_slider.custom_minimum_size = Vector2(150, 44)
+	haupt.speed_slider.custom_minimum_size = Vector2(100, 44)
 	haupt.speed_slider.tooltip_text = "Wiedergabegeschwindigkeit: 0,5× bis 5×"
 	haupt.speed_slider.value_changed.connect(haupt._geschwindigkeit_geaendert)
 	steuerung.add_child(haupt.speed_slider)
@@ -86,9 +86,17 @@ static func bauen(haupt: Control) -> void:
 	haupt.zeit_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	haupt.zeit_label.add_theme_font_size_override("font_size", 14)
 	steuerung.add_child(haupt.zeit_label)
-	var kamera_button := _button("Ansicht zurücksetzen", Vector2(184, 44))
+	var kamera_button := _button("Ansicht zurücksetzen", Vector2(156, 44))
 	kamera_button.pressed.connect(haupt._kamera_zuruecksetzen)
 	steuerung.add_child(kamera_button)
+	haupt.auswertung_button = _button("Auswertung", Vector2(108, 44))
+	haupt.auswertung_button.disabled = true
+	haupt.auswertung_button.pressed.connect(haupt.auswertungsfenster.oeffnen)
+	steuerung.add_child(haupt.auswertung_button)
+	haupt.schnelllauf_button = _button("Nur Simulation", Vector2(130, 44))
+	haupt.schnelllauf_button.disabled = true
+	haupt.schnelllauf_button.pressed.connect(haupt._nur_simulation_starten)
+	steuerung.add_child(haupt.schnelllauf_button)
 	haupt.status_label = Label.new()
 	haupt.status_label.position = Vector2(24, 752)
 	haupt.status_label.size = Vector2(1232, 40)

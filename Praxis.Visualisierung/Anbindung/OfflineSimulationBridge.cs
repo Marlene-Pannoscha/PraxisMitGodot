@@ -1,5 +1,6 @@
 using Godot;
 using Praxis.Visualisierung.Anbindung;
+using PraxisSimulation.Core;
 using simSharpSimulation;
 using GArray = Godot.Collections.Array<Godot.Collections.Dictionary>;
 using GDictionary = Godot.Collections.Dictionary;
@@ -17,6 +18,8 @@ public partial class OfflineSimulationBridge : Node
     private readonly OfflineSimulationsuhr uhr = new(MinutenProSekunde);
     private SimulationLiveEvent[] plan = [];
     private OriginalLauf? modell;
+    private GArray? schnelllaufEreignisse;
+    private StationsAuswertung.Lauf stationslauf = new();
     private double dauer = 480;
     private double oeffnungsdauer = 480;
     private int lauf;
@@ -67,6 +70,11 @@ public partial class OfflineSimulationBridge : Node
     private void NeuesModell()
     {
         // Auch Reset verwendet die bereits geladenen Konfigurationswerte; kein erneutes JSON-Laden.
+        if (schnelllaufEreignisse is not null)
+        {
+            DarstellungsplanVorbereiten();
+            return;
+        }
         ModellUebernehmen(OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan));
     }
 
@@ -87,7 +95,10 @@ public partial class OfflineSimulationBridge : Node
     {
         modell = neuesModell;
         dauer = modell.MaximaleDauer.TotalMinutes;
+        oeffnungsdauer = OriginalSimulation.Oeffnungsdauer;
         ereignisse.Clear();
+        schnelllaufEreignisse = null;
+        stationslauf = new();
         uhr.Zuruecksetzen();
         abgeschlossen = false;
         lauf++;
@@ -100,6 +111,7 @@ public partial class OfflineSimulationBridge : Node
         int index = ereignisse.Count;
         if (index >= plan.Length || plan[index] != ev)
             throw new InvalidOperationException($"SimSharp-Lauf weicht bei Ereignis {index + 1} vom Vorlauf ab.");
+        stationslauf.Erfassen(new(ev.Zeit, ev.EventTyp, ev.PatientId));
         var (arztId, schwesterId) = Personalziel(index, ev);
         var daten = new GDictionary
         {
@@ -297,6 +309,72 @@ public partial class OfflineSimulationBridge : Node
         ZustandMelden();
     }
 
+    public string NeuenLaufStarten(double stunden, bool schnell)
+    {
+        if (modell is null) return "Die Offline-Simulation ist nicht geladen.";
+        if (!double.IsFinite(stunden) || stunden <= 0.0 || stunden > 24.0)
+            return "Die Öffnungsdauer muss größer als 0 und höchstens 24 Stunden sein.";
+
+        double vorher = OriginalSimulation.Oeffnungsdauer;
+        double minuten = stunden * 60.0;
+        bool geaendert = minuten != vorher;
+        try
+        {
+            if (geaendert) OriginalSimulation.OeffnungsdauerSetzen(minuten);
+            if (schnell)
+            {
+                string fehler = NurSimulationAusfuehren();
+                if (geaendert && fehler.Length > 0) OriginalSimulation.OeffnungsdauerSetzen(vorher);
+                return fehler;
+            }
+
+            if (geaendert) DarstellungsplanVorbereiten();
+            Starten();
+            return "";
+        }
+        catch (Exception ex)
+        {
+            if (geaendert) OriginalSimulation.OeffnungsdauerSetzen(vorher);
+            return "Simulationslauf konnte nicht vorbereitet werden: " + ex.Message;
+        }
+    }
+
+    public string NurSimulationAusfuehren()
+    {
+        if (modell is null) return "Die Offline-Simulation ist nicht geladen.";
+
+        var berichtsdaten = new GArray();
+        var auswertung = new StationsAuswertung.Lauf();
+        OriginalLauf schnelllauf;
+        try
+        {
+            schnelllauf = OriginalSimulation.Vorbereiten(ev =>
+            {
+                auswertung.Erfassen(new(ev.Zeit, ev.EventTyp, ev.PatientId));
+                berichtsdaten.Add(new GDictionary
+                {
+                    ["zeit"] = ev.Zeit,
+                    ["eventTyp"] = ev.EventTyp,
+                    ["patientId"] = ev.PatientId
+                });
+            }, personalEinsatzplan);
+            schnelllauf.Umgebung.Run(schnelllauf.MaximaleDauer);
+        }
+        catch (Exception ex)
+        {
+            return "Simulationslauf fehlgeschlagen: " + ex.Message;
+        }
+
+        ModellUebernehmen(schnelllauf);
+        schnelllaufEreignisse = berichtsdaten;
+        stationslauf = auswertung;
+        uhr.Abschliessen(dauer);
+        abgeschlossen = true;
+        status = "Offline: Simulation ohne Animation abgeschlossen";
+        ZustandMelden();
+        return "";
+    }
+
     public void GeschwindigkeitSetzen(double faktor)
     {
         uhr.GeschwindigkeitSetzen(faktor);
@@ -334,13 +412,18 @@ public partial class OfflineSimulationBridge : Node
     public GDictionary ZustandLesen() => new()
     {
         ["zeit"] = uhr.Minute, ["geschwindigkeit"] = uhr.Geschwindigkeit, ["laeuft"] = uhr.Laeuft,
-        ["abgeschlossen"] = abgeschlossen, ["ereigniszahl"] = ereignisse.Count,
+        ["abgeschlossen"] = abgeschlossen, ["ereigniszahl"] = schnelllaufEreignisse?.Count ?? ereignisse.Count,
+        ["belegung"] = StationsberichtBridge.BelegungDarstellen(stationslauf),
+        ["nurSimulation"] = schnelllaufEreignisse is not null,
         ["lauf"] = lauf, ["dauer"] = dauer, ["oeffnungsdauer"] = oeffnungsdauer,
         ["verbunden"] = modell is not null, ["status"] = status,
         ["minutenProSekunde"] = MinutenProSekunde
     };
 
     public GArray DarstellungsplanLesen() => ereignisse;
+    public GArray AuswertungsereignisseLesen() => schnelllaufEreignisse ?? ereignisse;
+    public GDictionary StationsberichtLesen() =>
+        StationsberichtBridge.Darstellen(stationslauf.Abschliessen(dauer, oeffnungsdauer));
     private void ZustandMelden() => EmitSignal(SignalName.ZustandGeaendert, ZustandLesen());
 }
 
@@ -356,6 +439,13 @@ internal sealed class OfflineSimulationsuhr(double minutenProSekunde)
 
     public void Starten() => Laeuft = true;
     public void Pausieren() => Laeuft = false;
+
+    public void Abschliessen(double endeMinute)
+    {
+        Minute = endeMinute;
+        Pausieren();
+    }
+
     public void Zuruecksetzen()
     {
         Minute = 0;

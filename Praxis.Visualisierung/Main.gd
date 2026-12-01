@@ -29,6 +29,12 @@ var kamera_neigung := 48.0
 var kamera_zoom := 22.0
 var kamera_drehen := false
 var statistik_label: Label
+var auswertung_button: Button
+var schnelllauf_button: Button
+var auswertungsfenster := preload("res://Auswertung/AuswertungsFenster.gd").new()
+var oeffnungsdauer_dialog := preload("res://UI/OeffnungsdauerDialog.gd").new()
+var nur_simulation := false
+var _lauf_begonnen := false
 
 
 var ereignisse: Array[Dictionary] = []
@@ -94,6 +100,9 @@ func _ready() -> void:
 	# Eingebettetes Fenster bleibt mit der 3D-Ansicht in einem Anwendungsfenster.
 	get_viewport().gui_embed_subwindows = true
 	_baue_steuerung()
+	add_child(auswertungsfenster)
+	add_child(oeffnungsdauer_dialog)
+	oeffnungsdauer_dialog.start_bestaetigt.connect(_neuen_lauf_starten)
 	_baue_patienten_ebene()
 	_layout_anzeigen()
 	personal_fenster = PERSONAL_FENSTER.new()
@@ -108,6 +117,11 @@ func _ready() -> void:
 	_modus_wechseln(0)
 
 func _modus_wechseln(index: int) -> void:
+	_auswertung_zuruecksetzen()
+	schnelllauf_button.disabled = true
+	oeffnungsdauer_dialog.hide()
+	nur_simulation = false
+	_lauf_begonnen = false
 	offline_modus = index == 0
 	simulation_bereit = false
 	fehler = false
@@ -151,9 +165,10 @@ func _modus_wechseln(index: int) -> void:
 	simulation_bereit = true
 	simulation.Initialisieren()
 	_aktualisiere_patienten(0.0)
-	queue_redraw()
 
 func _process(delta: float) -> void:
+	if nur_simulation:
+		return
 	var zeit_vorher := laufzeit
 	if simulation_bereit:
 		simulation.Fortschalten(delta)
@@ -852,6 +867,14 @@ func _uebernehme_darstellungsplan(plan: Array) -> void:
 	letzter_trace_status = "%d Patienten im Original-Darstellungsplan. Bereit." % patienten.size()
 	_aktualisiere_status()
 
+func _wiedergabe_angefordert() -> void:
+	if not simulation_bereit:
+		return
+	if offline_modus and not laeuft and (not _lauf_begonnen or lauf_abgeschlossen):
+		oeffnungsdauer_dialog.oeffnen(oeffnungsdauer / 60.0, false)
+		return
+	_start_pause()
+
 func _start_pause() -> void:
 	if not simulation_bereit:
 		return
@@ -859,6 +882,25 @@ func _start_pause() -> void:
 		simulation.Pausieren()
 	else:
 		simulation.Starten()
+
+func _nur_simulation_starten() -> void:
+	if offline_modus and simulation_bereit:
+		oeffnungsdauer_dialog.oeffnen(oeffnungsdauer / 60.0, true)
+
+func _neuen_lauf_starten(stunden: float, schnell: bool) -> void:
+	if not offline_modus or not simulation_bereit:
+		return
+	var meldung: String = simulation.NeuenLaufStarten(stunden, schnell)
+	if not meldung.is_empty():
+		oeffnungsdauer_dialog.fehler_anzeigen(meldung)
+		return
+	oeffnungsdauer_dialog.hide()
+	if schnell:
+		auswertungsfenster.oeffnen()
+
+func _auswertung_zuruecksetzen() -> void:
+	auswertungsfenster.zuruecksetzen()
+	auswertung_button.disabled = true
 
 func _reset_simulation() -> void:
 	if simulation_bereit:
@@ -871,6 +913,8 @@ func _geschwindigkeit_geaendert(wert: float) -> void:
 func _simulation_zustand(zustand: Dictionary) -> void:
 	var neuer_lauf := int(zustand["lauf"])
 	if neuer_lauf != simulationslauf:
+		_auswertung_zuruecksetzen()
+		_lauf_begonnen = false
 		simulationslauf = neuer_lauf
 		ereignisse.clear()
 		timeline.laden(ereignisse)
@@ -882,7 +926,16 @@ func _simulation_zustand(zustand: Dictionary) -> void:
 	_aktualisiere_personalzustand()
 	geschwindigkeit = float(zustand["geschwindigkeit"])
 	laeuft = bool(zustand["laeuft"])
+	_lauf_begonnen = _lauf_begonnen or laeuft
+	nur_simulation = bool(zustand.get("nurSimulation", false))
 	lauf_abgeschlossen = bool(zustand["abgeschlossen"])
+	if lauf_abgeschlossen and auswertung_button.disabled:
+		auswertungsfenster.aktualisieren(simulationslauf, simulation.StationsberichtLesen())
+		auswertung_button.disabled = false
+	schnelllauf_button.disabled = not (simulation_bereit and offline_modus)
+	var belegung: Dictionary = zustand["belegung"]
+	statistik_label.text = "In der Praxis: %d   |   im Wartebereich: %d   |   in Bedienung: %d" % [
+		belegung["in_praxis"], belegung["wartend"], belegung["in_bedienung"]]
 	live_ereignisse = int(zustand["ereigniszahl"])
 	wiedergabe_ende = float(zustand["dauer"])
 	oeffnungsdauer = float(zustand["oeffnungsdauer"])
@@ -891,10 +944,12 @@ func _simulation_zustand(zustand: Dictionary) -> void:
 	speed_label.text = "Geschwindigkeit: %.2fx" % geschwindigkeit
 	play_button.text = ("Pause" if offline_modus else "Stop") if laeuft else "Start"
 	letzter_trace_status = "%s: %d Patienten, %d Ereignisse. %s" % ["Offline" if offline_modus else "WebSocket", patienten.size(), live_ereignisse, String(zustand.get("status", ""))]
+	if nur_simulation:
+		letzter_trace_status = "%s · %d Ereignisse ausgewertet." % [String(zustand["status"]), live_ereignisse]
+		_aktualisiere_gruppenblasen()
 	_aktualisiere_status()
 	if not laeuft:
 		_aktualisiere_patienten(0.0)
-	queue_redraw()
 
 func _simulation_ereignis(ereignis: Dictionary) -> void:
 	# Ereigniskette: SimulationsDaten.LogEvent -> C#-Bridge -> dieses Signal -> Timeline -> Figur.
@@ -939,23 +994,7 @@ func _aktualisiere_status() -> void:
 	zeit_label.text = "Simulation: %02d:%02d:%02d | Praxis: %02d:%02d:%02d" % [sekunden / 3600, (sekunden / 60) % 60, sekunden % 60, (praxis_sekunden / 3600) % 24, (praxis_sekunden / 60) % 60, praxis_sekunden % 60]
 	status_label.text = letzter_trace_status
 	if laufzeit > oeffnungsdauer and laufzeit < wiedergabe_ende:
-		status_label.text = letzter_trace_status + " Ankunftszeitraum beendet; Originalnachlauf läuft."
-
-func _draw() -> void:
-	var sichtbar := 0
-	var warten := 0
-	var in_behandlung := 0
-	for id in patienten:
-		var info := _position_patient(id)
-		if info.is_empty() or info["ausgetreten"]:
-			continue
-		sichtbar += 1
-		var station: String = info["station"]
-		if info["richtung"] == Vector2.ZERO and ("Warten" in station or "Wartezimmer" in station):
-			warten += 1
-		elif info["richtung"] == Vector2.ZERO and station in ["Arzt", "Schwester", "Rezeption"]:
-			in_behandlung += 1
-	statistik_label.text = "In der Praxis: %d   |   an Wartepositionen: %d   |   an Stationen: %d" % [sichtbar, warten, in_behandlung]
+		status_label.text = letzter_trace_status + " Ankunftszeitraum beendet; Nachlauf läuft."
 
 func _position_patient(patient_id: String) -> Dictionary:
 	return timeline.zustand(patient_id, laufzeit)
