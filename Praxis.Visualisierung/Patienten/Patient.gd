@@ -5,8 +5,8 @@ const PATIENT_SZENE = preload("res://Patienten/Modelle/WardPatient.glb")
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
 var warteplaetze: Array = KONFIGURATION.layout().get("warteplaetze", [])
 # Die importierte Figur hat stark verkleinerte Skelettkoordinaten.
-# Faktor 20 stellt die Patienten 20 % kleiner als mit dem bisherigen Faktor 25 dar.
-const FIGUR_GROESSE := 20.0
+# Faktor 15 stellt die Patienten 15 % kleiner als mit dem bisherigen Faktor 25 dar.
+const FIGUR_GROESSE := 15.0
 # Schnellere Schritte und Armschwuenge machen das Gehen besser erkennbar.
 const GEH_ANIMATION_TEMPO := 5.0
 
