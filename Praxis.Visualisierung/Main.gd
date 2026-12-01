@@ -209,57 +209,29 @@ func _baue_patienten_ebene() -> void:
 		schild.no_depth_test = true
 		patienten_welt.add_child(schild)
 
-## Verbindet die Godot-Personen mit dem vorhandenen Offline-Kern: Erst die gesamte
-## Besetzung pruefen, danach Einsatzkapazitaeten uebergeben und Figuren erstellen.
 func _baue_personal() -> String:
-	var plaetze: Array
-	if offline_modus:
-		var konfiguration: Dictionary = KONFIGURATION.lesen("personal.json")
-		if not konfiguration.get("personal") is Array:
-			return "personal.json braucht eine gueltige Personenliste."
-		personal_vorlagen = konfiguration["personal"].duplicate(true)
-		var vorlagen_fehler: String = PERSONAL_VERWALTUNG.personen_pruefen(personal_vorlagen)
-		if not vorlagen_fehler.is_empty():
-			return vorlagen_fehler
-		var plan := {}
-		var zahlen: Dictionary = simulation.PersonalzahlenLesen()
-		var zuordnungen := {}
-		if layout_daten.has("offline_personal"):
-			# Ein im Baumodus gespeicherter Personenplan hat Vorrang vor den Startvorlagen.
-			# Dadurch bleiben bereits uebernommene Einsatzrollen beim Laden erhalten.
-			if not layout_daten["offline_personal"] is Dictionary:
-				return "Ungueltige Offline-Personalkonfiguration im Layout."
-			plan = PERSONAL_VERWALTUNG.konfiguration_planen(layout_daten["offline_personal"], layout_daten["arbeitsplaetze"])
-			if not String(plan["fehler"]).is_empty():
-				return String(plan["fehler"])
-			zahlen = plan["anzahlen"]
-			zuordnungen = layout_daten["offline_personal"]["zuordnungen"]
-		if not plan.has("personen"):
-			# Ohne gespeicherte Personen werden die eingestellten Stammzahlen mit den
-			# Vorlagen verbunden. So funktionieren auch aeltere Layouts weiter.
-			var entwurf: Dictionary = PERSONAL_VERWALTUNG.personen_erstellen(zahlen, personal_vorlagen)
-			if not String(entwurf["fehler"]).is_empty():
-				return String(entwurf["fehler"])
-			# Alte Layoutzuordnungen gelten nur, solange die Einsatzrolle noch passt.
-			var alte_plaetze: Array = plan.get("plaetze", [])
-			if not alte_plaetze.is_empty():
-				zuordnungen = PERSONAL_VERWALTUNG.zuordnungen_behalten(entwurf["personen"], alte_plaetze)
-			plan = PERSONAL_VERWALTUNG.personen_planen(entwurf["personen"], layout_daten["arbeitsplaetze"], zuordnungen)
-		if not String(plan["fehler"]).is_empty():
-			return String(plan["fehler"])
-		if plan["anzahlen"] != simulation.PersonalzahlenLesen():
-			# Der Kern erhaelt ausschliesslich Anzahlen je Einsatzrolle. Qualifikationen,
-			# stabile IDs und Aussehen bleiben in Godot; Kern-Quelldateien werden nicht geaendert.
-			var kern_fehler: String = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
-			if not kern_fehler.is_empty():
-				return kern_fehler
-		plaetze = plan["plaetze"]
-	else:
-		# Das bestehende Serverprotokoll liefert noch keine Personalzahlen.
-		# Eine spaeter wieder angelegte explizite Besetzung ist optional; ohne sie keine Personalfiguren.
-		plaetze = KONFIGURATION.personal_plaetze()
-	_personalplan_anwenden(plaetze)
-	return ""
+	if not offline_modus:
+		_personalplan_anwenden(KONFIGURATION.personal_plaetze())
+		return ""
+	var konfiguration := KONFIGURATION.lesen("personal.json")
+	if not konfiguration.get("personal") is Array:
+		return "personal.json braucht eine gueltige Personenliste."
+	personal_vorlagen = konfiguration["personal"].duplicate(true)
+	var meldung := PERSONAL_VERWALTUNG.personen_pruefen(personal_vorlagen)
+	if not meldung.is_empty():
+		return meldung
+	var gespeichert: Variant = layout_daten.get("offline_personal")
+	if layout_daten.has("offline_personal") and not gespeichert is Dictionary:
+		return "Ungueltige Offline-Personalkonfiguration im Layout."
+	var zahlen: Dictionary = simulation.PersonalzahlenLesen()
+	var plan := PERSONAL_VERWALTUNG.startbesetzung_planen(gespeichert, zahlen,
+		layout_daten["arbeitsplaetze"], personal_vorlagen)
+	meldung = String(plan["fehler"])
+	if meldung.is_empty() and plan["anzahlen"] != zahlen:
+		meldung = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
+	if meldung.is_empty():
+		_personalplan_anwenden(plan["plaetze"])
+	return meldung
 
 ## Figuren und Patienten-Timeline erhalten denselben Plan, damit Personal und
 ## behandelter Patient denselben Arbeitsplatz als Ziel verwenden.
@@ -290,35 +262,15 @@ func _personal_oeffnen() -> void:
 ## anzahlen bezeichnet eingestellte Personen nach Stammrolle. Die Einsatzrollen in
 ## personen bestimmen die tatsaechlichen Kernkapazitaeten fuer den neuen Tag.
 func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String:
-	var fehlermeldung := ""
 	if not offline_modus:
-		fehlermeldung = "Personal kann nur im Offline-Modus eingestellt werden."
-	else:
-		for rolle in PERSONAL_VERWALTUNG.ROLLEN:
-			if not anzahlen.has(rolle) or typeof(anzahlen[rolle]) != TYPE_INT or int(anzahlen[rolle]) < 1:
-				fehlermeldung = "Bitte für jede Rolle eine ganze Anzahl von mindestens 1 angeben."
-				break
-	var plan := {}
-	if fehlermeldung.is_empty():
-		if personen.is_empty():
-			# Bestehende Aufrufer duerfen weiterhin nur Zahlen uebergeben. Ihre aktiven
-			# Personen und Einsatzrollen werden dann in die neue Besetzung uebernommen.
-			var entwurf: Dictionary = PERSONAL_VERWALTUNG.personen_erstellen(anzahlen, personal_vorlagen, PERSONAL_VERWALTUNG.personen_aus_plan(personal_plan))
-			fehlermeldung = String(entwurf["fehler"])
-			personen = entwurf["personen"]
-		else:
-			# Die zusaetzliche Pruefung schuetzt auch direkte Aufrufe ausserhalb des Dialogs.
-			fehlermeldung = PERSONAL_VERWALTUNG.personen_pruefen(personen)
-			if fehlermeldung.is_empty() and PERSONAL_VERWALTUNG.personen_zahlen(personen, "stammrolle") != anzahlen:
-				fehlermeldung = "Personenliste passt nicht zu den eingestellten Stammrollen."
-	if fehlermeldung.is_empty():
-		plan = PERSONAL_VERWALTUNG.personen_planen(personen, layout_daten["arbeitsplaetze"], PERSONAL_VERWALTUNG.zuordnungen_behalten(personen, personal_plan))
-		fehlermeldung = String(plan["fehler"])
-	if fehlermeldung.is_empty():
-		fehlermeldung = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
-	if not fehlermeldung.is_empty():
-		personal_fenster.fehler_anzeigen(fehlermeldung)
-		return fehlermeldung
+		return _personal_fehler("Personal kann nur im Offline-Modus eingestellt werden.")
+	var plan := PERSONAL_VERWALTUNG.einsatzwechsel_planen(anzahlen, personen, personal_plan,
+		layout_daten["arbeitsplaetze"], personal_vorlagen)
+	var meldung := String(plan["fehler"])
+	if meldung.is_empty():
+		meldung = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
+	if not meldung.is_empty():
+		return _personal_fehler(meldung)
 	# Erst nach erfolgreicher Kernvorbereitung die alten Figuren ersetzen. Die neue
 	# Figur derselben Person steht direkt an ihrem neu zugeteilten Arbeitsplatz.
 	_entferne_personal()
@@ -333,6 +285,10 @@ func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String
 	personal_fenster.hide()
 	simulation.Starten()
 	return ""
+
+func _personal_fehler(meldung: String) -> String:
+	personal_fenster.fehler_anzeigen(meldung)
+	return meldung
 
 func _input(event: InputEvent) -> void:
 	if not is_instance_valid(kamera):

@@ -50,6 +50,49 @@ static func personen_zahlen(personen: Array, feld := "einsatzrolle") -> Dictiona
 			zahlen[rolle] += 1
 	return zahlen
 
+static func stammzahlen_pruefen(anzahlen: Dictionary) -> String:
+	if anzahlen.size() != ROLLEN.size():
+		return "Bitte genau die drei Personalrollen angeben."
+	for rolle in ROLLEN:
+		if typeof(anzahlen.get(rolle)) != TYPE_INT or int(anzahlen[rolle]) < 1:
+			return "Mindestens eine Person je Stammrolle einstellen: " + rolle
+	return ""
+
+static func startbesetzung_planen(gespeichert: Variant, zahlen: Dictionary, arbeitsplaetze: Array,
+		vorlagen: Array) -> Dictionary:
+	var plan := {}
+	if gespeichert != null:
+		if not gespeichert is Dictionary:
+			return {"fehler": "Ungueltige Offline-Personalkonfiguration im Layout."}
+		plan = konfiguration_planen(gespeichert, arbeitsplaetze)
+		if not String(plan["fehler"]).is_empty() or plan.has("personen"):
+			return plan
+		zahlen = plan["anzahlen"]
+	var entwurf := personen_erstellen(zahlen, vorlagen)
+	if not String(entwurf["fehler"]).is_empty():
+		return entwurf
+	var personen: Array = entwurf["personen"]
+	var zuordnungen := zuordnungen_behalten(personen, plan.get("plaetze", []))
+	return personen_planen(personen, arbeitsplaetze, zuordnungen)
+
+static func einsatzwechsel_planen(anzahlen: Dictionary, personen: Array, aktive_plaetze: Array,
+		arbeitsplaetze: Array, vorlagen: Array) -> Dictionary:
+	var fehler := stammzahlen_pruefen(anzahlen)
+	if not fehler.is_empty():
+		return {"fehler": fehler}
+	if personen.is_empty():
+		var entwurf := personen_erstellen(anzahlen, vorlagen, personen_aus_plan(aktive_plaetze))
+		if not String(entwurf["fehler"]).is_empty():
+			return entwurf
+		personen = entwurf["personen"]
+	else:
+		fehler = personen_pruefen(personen)
+		if not fehler.is_empty():
+			return {"fehler": fehler}
+		if personen_zahlen(personen, "stammrolle") != anzahlen:
+			return {"fehler": "Personenliste passt nicht zu den eingestellten Stammrollen."}
+	return personen_planen(personen, arbeitsplaetze, zuordnungen_behalten(personen, aktive_plaetze))
+
 ## Die Zahlenfelder verwalten Personen nach Stammrolle, unabhaengig vom Einsatz.
 ## Vorhandene IDs und Rollen bleiben erhalten. Die Anzahl bestimmt, wie viele Vorlagen
 ## tatsaechlich eingestellt sind; eine Vorlage allein stellt keine weitere Person ein.
@@ -59,13 +102,12 @@ static func personen_erstellen(anzahlen: Dictionary, vorlagen: Array, bisher: Ar
 		fehler = personen_pruefen(bisher)
 	if not fehler.is_empty():
 		return {"fehler": fehler, "personen": []}
-	if anzahlen.size() != ROLLEN.size():
-		return {"fehler": "Bitte genau die drei Personalrollen angeben.", "personen": []}
+	fehler = stammzahlen_pruefen(anzahlen)
+	if not fehler.is_empty():
+		return {"fehler": fehler, "personen": []}
 	var personen: Array = []
 	var ids := {}
 	for rolle in ROLLEN:
-		if not anzahlen.has(rolle) or typeof(anzahlen[rolle]) != TYPE_INT or int(anzahlen[rolle]) < 1:
-			return {"fehler": "Mindestens eine Person je Stammrolle einstellen: " + rolle, "personen": []}
 		var kandidaten: Array = []
 		var bekannt := {}
 		# Aktive Einstellungen haben Vorrang vor den Startwerten aus personal.json.
@@ -136,11 +178,15 @@ static func personen_planen(personen: Array, arbeitsplaetze: Array, zuordnungen:
 
 ## Bei einem Rollenwechsel nur den bisherigen, nun unpassenden Arbeitsplatz freigeben.
 static func zuordnungen_behalten(personen: Array, plaetze: Array) -> Dictionary:
+	var bisher := {}
+	for platz in plaetze:
+		bisher[platz["personal_id"]] = platz
 	var zuordnungen := {}
 	for person in personen:
-		for platz in plaetze:
-			if person["id"] == platz["personal_id"] and person["einsatzrolle"] == platz["rolle"]:
-				zuordnungen[person["id"]] = platz["arbeitsplatz_id"]
+		var id: String = person["id"]
+		var platz: Dictionary = bisher.get(id, {})
+		if platz.get("rolle") == person["einsatzrolle"]:
+			zuordnungen[id] = platz["arbeitsplatz_id"]
 	return zuordnungen
 
 ## Erst den gesamten Plan pruefen, damit bei Platzmangel keine unvollstaendige Besetzung entsteht.
