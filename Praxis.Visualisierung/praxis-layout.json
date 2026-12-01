@@ -447,11 +447,6 @@
     ]
   },
   "offline_personal": {
-    "anzahlen": {
-      "Arzt": 2,
-      "Rezeption": 1,
-      "Schwester": 1
-    },
     "personen": [
       {
         "einsatzrolle": "Rezeption",

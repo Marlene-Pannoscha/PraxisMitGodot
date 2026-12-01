@@ -134,6 +134,12 @@ func testen() -> void:
 	gespeichert.daten["offline_personal"] = bauplan["konfiguration"]
 	pruefe(gespeichert.speichern(TEST_PFAD).is_empty(), "Besetzung in isolierter Testdatei gespeichert")
 	var kaputt: Dictionary = bauplan["konfiguration"].duplicate(true)
+	kaputt["anzahlen"] = erwartet.duplicate()
+	var arbeitsplaetze: Array = gespeichert.daten["arbeitsplaetze"]
+	pruefe(VERWALTUNG.konfiguration_planen(kaputt, arbeitsplaetze)["fehler"] == "", "Altes Format mit korrekten Summen bleibt lesbar")
+	var alt := {"anzahlen": erwartet.duplicate(), "zuordnungen": {}}
+	var altplan := VERWALTUNG.konfiguration_planen(alt, arbeitsplaetze)
+	pruefe(altplan["fehler"] == "" and altplan["anzahlen"] == erwartet, "Altes Format ohne Personenliste bleibt lesbar")
 	kaputt["anzahlen"]["Schwester"] = 2
 	pruefe(not VERWALTUNG.konfiguration_planen(kaputt, gespeichert.daten["arbeitsplaetze"])["fehler"].is_empty(), "Widerspruch zwischen gespeicherten Personen und Zahlen wird abgewiesen")
 	szene.queue_free()

@@ -57,7 +57,7 @@ func testen() -> void:
 	if not String(plan["fehler"]).is_empty():
 		quit(1)
 		return
-	pruefe(plan["konfiguration"]["anzahlen"] == {"Rezeption": 1, "Schwester": 2, "Arzt": 3}, "Je neuer Raum genau eine weitere Person; Rezeption unveraendert")
+	pruefe(plan["anzahlen"] == {"Rezeption": 1, "Schwester": 2, "Arzt": 3}, "Je neuer Raum genau eine weitere Person; Rezeption unveraendert")
 	var zuordnung: Dictionary = plan["konfiguration"]["zuordnungen"]
 	var schwester_platz: Dictionary = entwurf.daten["arbeitsplaetze"].filter(func(p): return String(p["id"]) == String(zuordnung["schwester_2"]))[0]
 	pruefe(schwester_platz["raum_id"] == schwester["id"], "Zweite Schwester steht im neuen Raum trotz freiem Platz im alten Raum")
@@ -71,11 +71,11 @@ func testen() -> void:
 	entfernt.aus_json_text(entwurf.als_json_text())
 	entfernt.entfernen(entfernt._raum_index(String(schwester["id"])))
 	var reduziert := VERWALTUNG.baumodus_planen(entwurf.daten, entfernt.daten, plan["plaetze"])
-	pruefe(reduziert["fehler"] == "" and reduziert["konfiguration"]["anzahlen"]["Schwester"] == 1, "Entfernen des neuen Raums entfernt dessen zusaetzliche Schwester")
+	pruefe(reduziert["fehler"] == "" and reduziert["anzahlen"]["Schwester"] == 1, "Entfernen des neuen Raums entfernt dessen zusaetzliche Schwester")
 	var vergroessert = standard_layout()
 	vergroessert.groesse_setzen(vergroessert._raum_index("Schwester"), Vector2(12, 6))
 	var gleich := VERWALTUNG.baumodus_planen(standard.daten, vergroessert.daten, bisher["plaetze"])
-	pruefe(gleich["fehler"] == "" and gleich["konfiguration"]["anzahlen"] == zahlen, "Vergroessern allein stellt niemanden ein")
+	pruefe(gleich["fehler"] == "" and gleich["anzahlen"] == zahlen, "Vergroessern allein stellt niemanden ein")
 	var zu_klein = standard_layout()
 	zu_klein.groesse_setzen(zu_klein._raum_index("Schwester"), Vector2(4, 4))
 	var zwei := VERWALTUNG.planen({"Rezeption": 1, "Schwester": 2, "Arzt": 2}, standard.daten["arbeitsplaetze"])
@@ -119,7 +119,9 @@ func testen() -> void:
 	var vorbereitet: Dictionary = szene._bau_entwurf_vorbereiten(entwurf.als_json_text())
 	pruefe(vorbereitet["fehler"] == "", "Baumodus bereitet gespeicherte Personalbesetzung vor")
 	var gespeichert = vorbereitet["entwurf"]
-	pruefe(gespeichert.daten["offline_personal"]["anzahlen"] == {"Rezeption": 1, "Schwester": 3, "Arzt": 3}, "Aktive manuelle Zahlen plus neue Raeume uebernommen")
+	var besetzung: Dictionary = gespeichert.daten["offline_personal"]
+	pruefe(not besetzung.has("anzahlen") and VERWALTUNG.personen_zahlen(besetzung["personen"]) == {"Rezeption": 1, "Schwester": 3, "Arzt": 3},
+		"Aktive Besetzung und neue Raeume aus der Personenliste ableitbar")
 	pruefe(gespeichert.speichern(TEST_PFAD).is_empty(), "Layout und Besetzung gemeinsam gespeichert")
 	szene.queue_free()
 	await process_frame

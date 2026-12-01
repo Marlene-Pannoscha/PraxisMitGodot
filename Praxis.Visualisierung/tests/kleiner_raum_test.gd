@@ -62,7 +62,7 @@ func testen() -> void:
 	pruefe(raum["arbeitsplaetze"].size() == 1 and raum["ausstattung"].size() == 2, "Kleiner Schwesterraum erhaelt Arbeitsplatz, Tisch und Stuhl")
 	pruefe(fenster._pruefen(), "Entwurf mit kleinem Raum kann uebernommen werden")
 	var plan := VERWALTUNG.baumodus_planen(modell.daten, fenster.entwurf.daten, vorher["plaetze"])
-	pruefe(plan["fehler"] == "" and plan["konfiguration"]["anzahlen"]["Schwester"] == 2, "Auch ein kleiner neuer Schwesterraum bekommt eine zusaetzliche Schwester")
+	pruefe(plan["fehler"] == "" and plan["anzahlen"]["Schwester"] == 2, "Auch ein kleiner neuer Schwesterraum bekommt eine zusaetzliche Schwester")
 	pruefe(plan["konfiguration"]["zuordnungen"]["schwester_2"] == raum["arbeitsplaetze"][0], "Neue Schwester ist genau dem kleinen Raum zugeordnet")
 	fenster._grundriss_platzierung("Schwester", "Rechteck", Vector2(10, 6))
 	pruefe(fenster.entwurf.raeume.size() == modell.raeume.size() + 1 and "innerhalb" in fenster.meldung.text, "Ungueltiger Klick ausserhalb legt keinen Raum an")
