@@ -1,9 +1,10 @@
 extends RefCounted
-## Uebernimmt im Offline-Modus die Personalzahlen und verteilt Figuren auf Layout-Arbeitsplaetze.
+## Bereitet Personendaten fuer die Kernplanung vor und stellt die zugeordneten Figuren dar.
 ## Einsatzrollen gelten fuer einen ganzen Lauf. Keine automatischen Rollenwechsel.
 ## Ablauf: Personenliste erstellen -> Qualifikationen pruefen -> Arbeitsplaetze planen.
-## Nur die daraus berechneten Einsatz-Anzahlen werden spaeter an den Kern uebergeben.
+## Die Arbeitsplatzplanung delegiert an den Simulationskern.
 
+const PLANUNG = preload("res://Anbindung/ArbeitsplatzplanungBridge.cs")
 const PERSONAL = preload("res://Personal/Personal.gd")
 const ROLLEN: Array[String] = ["Rezeption", "Schwester", "Arzt"]
 
@@ -49,6 +50,49 @@ static func personen_zahlen(personen: Array, feld := "einsatzrolle") -> Dictiona
 			zahlen[rolle] += 1
 	return zahlen
 
+static func stammzahlen_pruefen(anzahlen: Dictionary) -> String:
+	if anzahlen.size() != ROLLEN.size():
+		return "Bitte genau die drei Personalrollen angeben."
+	for rolle in ROLLEN:
+		if typeof(anzahlen.get(rolle)) != TYPE_INT or int(anzahlen[rolle]) < 1:
+			return "Mindestens eine Person je Stammrolle einstellen: " + rolle
+	return ""
+
+static func startbesetzung_planen(gespeichert: Variant, zahlen: Dictionary, arbeitsplaetze: Array,
+		vorlagen: Array) -> Dictionary:
+	var plan := {}
+	if gespeichert != null:
+		if not gespeichert is Dictionary:
+			return {"fehler": "Ungueltige Offline-Personalkonfiguration im Layout."}
+		plan = konfiguration_planen(gespeichert, arbeitsplaetze)
+		if not String(plan["fehler"]).is_empty() or plan.has("personen"):
+			return plan
+		zahlen = plan["anzahlen"]
+	var entwurf := personen_erstellen(zahlen, vorlagen)
+	if not String(entwurf["fehler"]).is_empty():
+		return entwurf
+	var personen: Array = entwurf["personen"]
+	var zuordnungen := zuordnungen_behalten(personen, plan.get("plaetze", []))
+	return personen_planen(personen, arbeitsplaetze, zuordnungen)
+
+static func einsatzwechsel_planen(anzahlen: Dictionary, personen: Array, aktive_plaetze: Array,
+		arbeitsplaetze: Array, vorlagen: Array) -> Dictionary:
+	var fehler := stammzahlen_pruefen(anzahlen)
+	if not fehler.is_empty():
+		return {"fehler": fehler}
+	if personen.is_empty():
+		var entwurf := personen_erstellen(anzahlen, vorlagen, personen_aus_plan(aktive_plaetze))
+		if not String(entwurf["fehler"]).is_empty():
+			return entwurf
+		personen = entwurf["personen"]
+	else:
+		fehler = personen_pruefen(personen)
+		if not fehler.is_empty():
+			return {"fehler": fehler}
+		if personen_zahlen(personen, "stammrolle") != anzahlen:
+			return {"fehler": "Personenliste passt nicht zu den eingestellten Stammrollen."}
+	return personen_planen(personen, arbeitsplaetze, zuordnungen_behalten(personen, aktive_plaetze))
+
 ## Die Zahlenfelder verwalten Personen nach Stammrolle, unabhaengig vom Einsatz.
 ## Vorhandene IDs und Rollen bleiben erhalten. Die Anzahl bestimmt, wie viele Vorlagen
 ## tatsaechlich eingestellt sind; eine Vorlage allein stellt keine weitere Person ein.
@@ -58,13 +102,12 @@ static func personen_erstellen(anzahlen: Dictionary, vorlagen: Array, bisher: Ar
 		fehler = personen_pruefen(bisher)
 	if not fehler.is_empty():
 		return {"fehler": fehler, "personen": []}
-	if anzahlen.size() != ROLLEN.size():
-		return {"fehler": "Bitte genau die drei Personalrollen angeben.", "personen": []}
+	fehler = stammzahlen_pruefen(anzahlen)
+	if not fehler.is_empty():
+		return {"fehler": fehler, "personen": []}
 	var personen: Array = []
 	var ids := {}
 	for rolle in ROLLEN:
-		if not anzahlen.has(rolle) or typeof(anzahlen[rolle]) != TYPE_INT or int(anzahlen[rolle]) < 1:
-			return {"fehler": "Mindestens eine Person je Stammrolle einstellen: " + rolle, "personen": []}
 		var kandidaten: Array = []
 		var bekannt := {}
 		# Aktive Einstellungen haben Vorrang vor den Startwerten aus personal.json.
@@ -120,28 +163,12 @@ static func personen_planen(personen: Array, arbeitsplaetze: Array, zuordnungen:
 	for rolle in ROLLEN:
 		if zahlen[rolle] < 1:
 			return {"fehler": "Mindestens eine Person muss als %s eingesetzt bleiben. Bitte weiteres Personal einstellen oder die Einsatzrolle aendern." % rolle, "plaetze": []}
-	var kern_zuordnungen := {}
-	var nach_kern := {}
-	for rolle in ROLLEN:
-		var nummer := 0
-		for person in normalisiert:
-			if person["einsatzrolle"] != rolle:
-				continue
-			nummer += 1
-			var kern_id := "%s_%d" % [rolle.to_snake_case(), nummer]
-			nach_kern[kern_id] = person
-			if zuordnungen.has(person["id"]):
-				kern_zuordnungen[kern_id] = zuordnungen[person["id"]]
-	var plan := planen(zahlen, arbeitsplaetze, kern_zuordnungen)
+	var plan := _arbeitsplatzplan(normalisiert, arbeitsplaetze, zuordnungen)
 	if not String(plan["fehler"]).is_empty():
 		return plan
+	var personen_nach_id := _nach_id(normalisiert)
 	for platz in plan["plaetze"]:
-		# Erst den technischen Platzplan erstellen, dann die stabile Person mit ihrem
-		# Aussehen und ihren Qualifikationen zuordnen. Die Einsatzrolle bleibt im Feld rolle.
-		var kern_id := String(platz["personal_id"])
-		var person: Dictionary = nach_kern[kern_id]
-		platz["kern_id"] = kern_id
-		platz["personal_id"] = person["id"]
+		var person: Dictionary = personen_nach_id[platz["personal_id"]]
 		platz["stammrolle"] = person["stammrolle"]
 		platz["qualifikationen"] = person["qualifikationen"].duplicate()
 		platz["modell"] = person["modell"]
@@ -151,11 +178,15 @@ static func personen_planen(personen: Array, arbeitsplaetze: Array, zuordnungen:
 
 ## Bei einem Rollenwechsel nur den bisherigen, nun unpassenden Arbeitsplatz freigeben.
 static func zuordnungen_behalten(personen: Array, plaetze: Array) -> Dictionary:
+	var bisher := {}
+	for platz in plaetze:
+		bisher[platz["personal_id"]] = platz
 	var zuordnungen := {}
 	for person in personen:
-		for platz in plaetze:
-			if person["id"] == platz["personal_id"] and person["einsatzrolle"] == platz["rolle"]:
-				zuordnungen[person["id"]] = platz["arbeitsplatz_id"]
+		var id: String = person["id"]
+		var platz: Dictionary = bisher.get(id, {})
+		if platz.get("rolle") == person["einsatzrolle"]:
+			zuordnungen[id] = platz["arbeitsplatz_id"]
 	return zuordnungen
 
 ## Erst den gesamten Plan pruefen, damit bei Platzmangel keine unvollstaendige Besetzung entsteht.
@@ -164,51 +195,42 @@ static func planen(anzahlen: Dictionary, arbeitsplaetze: Array, zuordnungen: Dic
 	for rolle in anzahlen:
 		if rolle not in ROLLEN:
 			return {"fehler": "Unbekannte Personalrolle: " + str(rolle), "plaetze": []}
-	var ids := {}
-	for platz in arbeitsplaetze:
-		var id := String(platz.get("id", ""))
-		if id.is_empty() or ids.has(id):
-			return {"fehler": "Fehlende oder doppelte Arbeitsplatz-ID: " + id, "plaetze": []}
-		ids[id] = platz
-	# Feste Zuordnungen zuerst reservieren, damit keine andere Person den Platz belegt.
-	var reserviert := {}
+	var einsaetze: Array = []
 	for rolle in ROLLEN:
 		if not anzahlen.has(rolle) or typeof(anzahlen[rolle]) != TYPE_INT or int(anzahlen[rolle]) < 0:
 			return {"fehler": "Fehlende oder ungueltige Personalzahl: " + rolle, "plaetze": []}
+		if int(anzahlen[rolle]) > arbeitsplaetze.size():
+			var anzahl := arbeitsplaetze.filter(func(platz): return platz.get("qualifikation", "") == rolle).size()
+			return {"fehler": "%s: %d Personen aus der Simulation, aber nur %d passende Arbeitsplaetze im Godot-Layout. Bitte die Raumdateien erweitern." % [rolle, anzahlen[rolle], anzahl], "plaetze": []}
 		for index in int(anzahlen[rolle]):
-			var personal_id := "%s_%d" % [rolle.to_snake_case(), index + 1]
-			if not zuordnungen.has(personal_id):
-				continue
-			var platz_id := String(zuordnungen[personal_id])
-			if not ids.has(platz_id) or ids[platz_id].get("qualifikation", "") != rolle or reserviert.has(platz_id):
-				return {"fehler": "Ungueltige oder doppelte Personalzuordnung: " + personal_id + " / " + platz_id, "plaetze": []}
-			reserviert[platz_id] = true
+			einsaetze.append({"id": "%s_%d" % [rolle.to_snake_case(), index + 1], "einsatzrolle": rolle})
+	return _arbeitsplatzplan(einsaetze, arbeitsplaetze, zuordnungen, false)
+
+static func _arbeitsplatzplan(einsaetze: Array, arbeitsplaetze: Array, zuordnungen: Dictionary, mit_kern_id := true) -> Dictionary:
+	var plan: Dictionary = PLANUNG.new().Plane(einsaetze, arbeitsplaetze, zuordnungen)
+	if not String(plan["fehler"]).is_empty():
+		return plan
+	var nach_id := _nach_id(arbeitsplaetze)
 	var ergebnis: Array[Dictionary] = []
-	for rolle in ROLLEN:
-		var anzahl := int(anzahlen[rolle])
-		var passende: Array[Dictionary] = []
-		for platz in arbeitsplaetze:
-			if platz.get("qualifikation", "") == rolle:
-				passende.append(platz)
-		if anzahl > passende.size():
-			return {"fehler": "%s: %d Personen aus der Simulation, aber nur %d passende Arbeitsplaetze im Godot-Layout. Bitte die Raumdateien erweitern." % [rolle, anzahl, passende.size()], "plaetze": []}
-		var freie: Array[Dictionary] = []
-		for platz in passende:
-			if not reserviert.has(String(platz["id"])):
-				freie.append(platz)
-		for index in anzahl:
-			var personal_id := "%s_%d" % [rolle.to_snake_case(), index + 1]
-			# Eine zugeordnete Person bleibt an ihrem Platz; nur weitere Personen erhalten freie Plaetze.
-			var platz: Dictionary = ids[String(zuordnungen[personal_id])] if zuordnungen.has(personal_id) else freie.pop_front()
-			var position: Array = platz["position"]
-			ergebnis.append({
-				"personal_id": personal_id,
-				"arbeitsplatz_id": String(platz["id"]), "rolle": rolle,
-				"raum_id": String(platz.get("raum_id", "")),
-				"position": Vector2(float(position[0]), float(position[1])),
-				"winkel": deg_to_rad(float(platz["winkel_grad"])),
-				"wegpunkte": platz.get("wegpunkte", []).duplicate(true)})
+	for belegung in plan["plaetze"]:
+		var platz: Dictionary = nach_id[belegung["arbeitsplatz_id"]]
+		var position: Array = platz["position"]
+		ergebnis.append({
+			"personal_id": belegung["personal_id"],
+			"arbeitsplatz_id": belegung["arbeitsplatz_id"],
+			"rolle": belegung["rolle"], "raum_id": String(platz.get("raum_id", "")),
+			"position": Vector2(float(position[0]), float(position[1])),
+			"winkel": deg_to_rad(float(platz["winkel_grad"])),
+			"wegpunkte": platz.get("wegpunkte", []).duplicate(true)})
+		if mit_kern_id:
+			ergebnis[-1]["kern_id"] = "%s_%d" % [String(belegung["rolle"]).to_snake_case(), belegung["kern_nummer"]]
 	return {"fehler": "", "plaetze": ergebnis}
+
+static func _nach_id(eintraege: Array) -> Dictionary:
+	var ergebnis := {}
+	for eintrag in eintraege:
+		ergebnis[String(eintrag.get("id", ""))] = eintrag
+	return ergebnis
 
 ## Speichert die Verbindung der stabilen Personal-ID zum konkreten Arbeitsplatz.
 static func zuordnungen_aus_plan(plaetze: Array) -> Dictionary:
@@ -246,50 +268,20 @@ static func konfiguration_planen(konfiguration: Dictionary, arbeitsplaetze: Arra
 ## Bestehende Besetzungen bleiben erhalten. Entfernte Raeume nehmen ihre Personen mit.
 ## Das Ergebnis ist ein Entwurf; erst der Aufrufer speichert und startet den Kern neu.
 static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plaetze: Array, vorlagen: Array = []) -> Dictionary:
-	# PraxisLayout.gd hat Raeume, Arbeitsplaetze und Ausstattung bereits erzeugt.
-	# Der Vergleich zeigt, welche Raeume hinzugekommen oder entfernt worden sind.
-	var alte_raeume := {}
-	var neue_raeume := {}
-	var alte_plaetze := {}
-	var neue_plaetze := {}
-	for raum in bisher["raeume"]:
-		alte_raeume[String(raum["id"])] = raum
-	for raum in entwurf["raeume"]:
-		neue_raeume[String(raum["id"])] = raum
-	for platz in bisher["arbeitsplaetze"]:
-		alte_plaetze[String(platz["id"])] = platz
-	for platz in entwurf["arbeitsplaetze"]:
-		neue_plaetze[String(platz["id"])] = platz
+	var umbau: Dictionary = PLANUNG.new().PlaneUmbau(bisher["raeume"], entwurf["raeume"],
+		bisher["arbeitsplaetze"], entwurf["arbeitsplaetze"], aktive_plaetze)
+	if not String(umbau["fehler"]).is_empty():
+		return umbau
 	var personen: Array = []
-	var zuordnungen := {}
-	# Identitaet, Qualifikationen und manuell eingestellte Einsatzrolle erhalten.
+	var zuordnungen: Dictionary = umbau["zuordnungen"]
 	for platz in aktive_plaetze:
-		var rolle := String(platz["rolle"])
-		var id := String(platz["arbeitsplatz_id"])
-		var raum_id := String(alte_plaetze.get(id, {}).get("raum_id", ""))
-		if rolle in ["Arzt", "Schwester"] and not neue_raeume.has(raum_id):
-			continue
-		var person: Dictionary = personen_aus_plan([platz])[0]
+		if platz["personal_id"] in umbau["verbleibend"]:
+			personen.append(personen_aus_plan([platz])[0])
+	for eintrag in umbau["neu"]:
+		var person := _weitere_person(eintrag["rolle"], personen, aktive_plaetze, vorlagen)
 		personen.append(person)
-		if neue_plaetze.has(id) and String(neue_plaetze[id].get("raum_id", "")) == raum_id:
-			zuordnungen[person["id"]] = id
-	for raum in entwurf["raeume"]:
-		var rolle := String(raum["typ"])
-		if rolle not in ["Arzt", "Schwester"] or alte_raeume.has(String(raum["id"])):
-			continue
-		var passende: Array = entwurf["arbeitsplaetze"].filter(func(p): return String(p.get("raum_id", "")) == String(raum["id"]) and String(p.get("qualifikation", "")) == rolle)
-		if passende.is_empty():
-			return {"fehler": "Neuer Raum braucht einen passenden Arbeitsplatz: " + String(raum["id"]), "plaetze": []}
-		var person := _weitere_person(rolle, personen, aktive_plaetze, vorlagen)
-		# Die bestehende Baumodus-Regel ergaenzt je neuem Arzt-/Schwesternraum eine
-		# Person genau in diesem Raum. Das ist unabhaengig von manuellen Einsatzwechseln.
-		personen.append(person)
-		zuordnungen[person["id"]] = String(passende[0]["id"])
-	for rolle in ROLLEN:
-		if personen_zahlen(personen)[rolle] == 0:
-			# Die bisherige Mindestbesetzung beim Entfernen von Raeumen bleibt bestehen;
-			# die anschliessende Planung prueft, ob dafuer noch ein Arbeitsplatz vorhanden ist.
-			personen.append(_weitere_person(rolle, personen, aktive_plaetze, vorlagen))
+		if not String(eintrag["arbeitsplatz_id"]).is_empty():
+			zuordnungen[person["id"]] = eintrag["arbeitsplatz_id"]
 	var plan := personen_planen(personen, entwurf["arbeitsplaetze"], zuordnungen)
 	if String(plan["fehler"]).is_empty():
 		# Nur ein Entwurf: Vorschau und Abbrechen veraendern den aktiven Lauf nicht.

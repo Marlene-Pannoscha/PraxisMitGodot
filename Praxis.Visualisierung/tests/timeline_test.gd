@@ -49,5 +49,19 @@ func _initialize() -> void:
 	pruefe(t.zustand("1", 10).is_empty(), "Außerhalb abgewiesene Personen bleiben unsichtbar")
 	t.laden([ev(0, "betritt_klinik"), ev(1, "prognose_abbruch"), ev(1, "geht_zum_ausgang"), ev(2, "verlaesst_klinik")])
 	pruefe(t.zustand("1", 1.5)["richtung"] != Vector2.ZERO and t.zustand("1", 2)["ausgetreten"], "Prognoseabbruch folgt dem Originalweg zum Ausgang")
+	var layout := KONFIGURATION.layout()
+	layout["stationen"]["Eingang"] = [12.5, 8.25]
+	var eigene_timeline = TIMELINE.new(layout)
+	eigene_timeline.ereignis_hinzufuegen(ev(0, "betritt_klinik"))
+	pruefe(eigene_timeline.zustand("1", 0)["position"] == Vector2(12.5, 8.25),
+		"Die Timeline liest Stationskoordinaten aus dem uebergebenen Layout")
+
+	var enge_ereignisse := [ev(10, "betritt_klinik"), ev(10.00001, "verlaesst_klinik")]
+	eigene_timeline.laden(enge_ereignisse)
+	pruefe(eigene_timeline.patienten["1"].size() == 2, "Dateiimport behaelt unterschiedliche Zeitpunkte exakt")
+	eigene_timeline.laden([])
+	for ereignis in enge_ereignisse:
+		eigene_timeline.ereignis_hinzufuegen(ereignis)
+	pruefe(eigene_timeline.patienten["1"].size() == 1, "Live-Timeline behaelt die Rundungstoleranz")
 	print("TIMELINE: ", "BESTANDEN" if fehler == 0 else "FEHLGESCHLAGEN")
 	quit(1 if fehler > 0 else 0)
