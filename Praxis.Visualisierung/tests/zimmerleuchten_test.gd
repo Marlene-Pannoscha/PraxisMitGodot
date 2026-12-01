@@ -23,17 +23,17 @@ func _initialize() -> void:
 	szene.timeline.laden(plan)
 	szene.patienten = szene.timeline.patienten
 	szene.laufzeit = 2.0
-	szene._aktualisiere_patienten(0.0)
+	szene._aktualisiere_zimmerleuchten()
 	pruefe((szene.zimmer_leuchten["Arzt1"].get_node("Status") as Label3D).text == "FREI", "Nicht behandelndes Arztzimmer bleibt frei")
 	pruefe((szene.zimmer_leuchten["Arzt2"].get_node("Status") as Label3D).text == "BELEGT", "Arztzimmer wird anhand der SimSharp-Arzt-ID belegt")
 	plan = [ev(0, "betritt_klinik", 2), ev(1, "startet_schwester_prozess", 2, 0, 1)]
 	szene.timeline.laden(plan)
 	szene.patienten = szene.timeline.patienten
-	szene._aktualisiere_patienten(0.0)
+	szene._aktualisiere_zimmerleuchten()
 	pruefe((szene.zimmer_leuchten["Schwester1"].get_node("Status") as Label3D).text == "BELEGT", "Schwesternzimmer wird bei Behandlung belegt")
 	szene.timeline.laden([])
 	szene.patienten = szene.timeline.patienten
-	szene._aktualisiere_patienten(0.0)
+	szene._aktualisiere_zimmerleuchten()
 	pruefe((szene.zimmer_leuchten["Arzt2"].get_node("Status") as Label3D).text == "FREI" and (szene.zimmer_leuchten["Schwester1"].get_node("Status") as Label3D).text == "FREI", "Zimmer werden nach Behandlung wieder frei")
 	print("ZIMMERLEUCHTEN: ", "BESTANDEN" if fehler == 0 else "FEHLGESCHLAGEN")
 	quit(1 if fehler else 0)

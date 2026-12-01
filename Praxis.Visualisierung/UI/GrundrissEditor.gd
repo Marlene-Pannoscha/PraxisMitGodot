@@ -121,96 +121,82 @@ func _draw() -> void:
 func _gui_input(event: InputEvent) -> void:
 	if modell == null:
 		return
-	if event is InputEventMouseMotion:
-		_mausbewegung_verarbeiten(event.position)
-		return
-	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
-		_linke_maustaste_verarbeiten(event)
-
-func _mausbewegung_verarbeiten(position: Vector2) -> void:
-	if not platzierung_typ.is_empty():
-		platzierung_maus = _bildschirm_zu_welt(position)
+	if event is InputEventMouseMotion and not platzierung_typ.is_empty():
+		platzierung_maus = _bildschirm_zu_welt(event.position)
 		platzierung_sichtbar = true
 		queue_redraw()
 		accept_event()
 		return
-	if not drag_modus.is_empty() and auswahl >= 0:
-		_ziehen_aktualisieren(position)
-		return
-	_hover_cursor(position)
-
-func _linke_maustaste_verarbeiten(event: InputEventMouseButton) -> void:
-	if event.pressed:
-		_ziehen_starten(event.position)
-		return
-	drag_modus = ""
-	drag_gueltig = true
-	_hover_cursor(event.position)
-	queue_redraw()
-
-func _ziehen_starten(position: Vector2) -> void:
-	if not platzierung_typ.is_empty():
-		platzierung_angefordert.emit(platzierung_typ, platzierung_form, _bildschirm_zu_welt(position))
+	if event is InputEventMouseButton and event.button_index == MOUSE_BUTTON_LEFT:
+		if event.pressed:
+			if not platzierung_typ.is_empty():
+				platzierung_angefordert.emit(platzierung_typ, platzierung_form, _bildschirm_zu_welt(event.position))
+				accept_event()
+				return
+			var getroffen := -1
+			var griff := Vector2.ZERO
+			# Die Griffe der Auswahl liegen zur Haelfte AUSSERHALB des Raums.
+			# Sie zuerst pruefen, auch wenn dahinter schon ein Nachbarraum liegt.
+			if auswahl >= 0 and String(modell.raeume[auswahl].get("typ", "")) != "Flur":
+				griff = _getroffener_griff(event.position, _raum_bildschirm_rect(auswahl))
+				if griff != Vector2.ZERO:
+					getroffen = auswahl
+			if getroffen < 0:
+				getroffen = _raum_an_bildschirmposition(event.position)
+			if getroffen < 0:
+				auswahl = -1
+				raum_ausgewaehlt.emit(-1)
+				queue_redraw()
+				return
+			auswahl = getroffen
+			raum_ausgewaehlt.emit(auswahl)
+			if String(modell.raeume[auswahl].get("typ", "")) == "Flur":
+				queue_redraw()
+				return
+			drag_start_maus = _bildschirm_zu_welt(event.position)
+			drag_start_position = modell.position(auswahl)
+			drag_start_groesse = modell.groesse(auswahl)
+			drag_vorschau_position = drag_start_position
+			drag_vorschau_groesse = drag_start_groesse
+			drag_gueltig = true
+			drag_ecke = griff
+			drag_modus = "groesse" if drag_ecke != Vector2.ZERO else "verschieben"
+			mouse_default_cursor_shape = _griff_cursor(drag_ecke) if drag_ecke != Vector2.ZERO else Control.CURSOR_MOVE
+			accept_event()
+		else:
+			drag_modus = ""
+			drag_gueltig = true
+			_hover_cursor(event.position)
+			queue_redraw()
+	elif event is InputEventMouseMotion and not drag_modus.is_empty() and auswahl >= 0:
+		var maus_welt := _bildschirm_zu_welt(event.position)
+		var delta := maus_welt - drag_start_maus
+		if drag_modus == "verschieben":
+			# Auch bei Viertelmeter-Mitten den Versatz rastern, nicht die absolute Position.
+			drag_vorschau_position = drag_start_position + Vector2(modell.raster(delta.x), modell.raster(delta.y))
+			drag_vorschau_groesse = drag_start_groesse
+			mouse_default_cursor_shape = Control.CURSOR_MOVE
+			geometrie_angefordert.emit(auswahl, drag_vorschau_position, drag_vorschau_groesse)
+		else:
+			var neue_groesse := drag_start_groesse
+			# Nur die gezogene Achse veraendern. Die Mausbewegung wird relativ zum
+			# Drag-Start gerastert; kleine Bewegungen versetzen den Raum noch nicht.
+			if drag_ecke.x != 0:
+				neue_groesse.x = maxf(1.0, drag_start_groesse.x + modell.raster(drag_ecke.x * delta.x))
+			if drag_ecke.y != 0:
+				neue_groesse.y = maxf(1.0, drag_start_groesse.y + modell.raster(drag_ecke.y * delta.y))
+			# Aus der gerasterten Groesse die Mitte ableiten: Gegenkante bleibt exakt fest.
+			# Dabei sind auch Viertelmeter fuer die Mitte korrekt (0,5 m / 2).
+			var neue_position := drag_start_position + Vector2(drag_ecke.x * (neue_groesse.x - drag_start_groesse.x),
+				drag_ecke.y * (neue_groesse.y - drag_start_groesse.y)) / 2.0
+			drag_vorschau_position = neue_position
+			drag_vorschau_groesse = neue_groesse
+			mouse_default_cursor_shape = _griff_cursor(drag_ecke)
+			geometrie_angefordert.emit(auswahl, neue_position, neue_groesse)
+		queue_redraw()
 		accept_event()
-		return
-	var getroffen := -1
-	var griff := Vector2.ZERO
-	# Die Griffe der Auswahl liegen zur Haelfte AUSSERHALB des Raums.
-	# Sie zuerst pruefen, auch wenn dahinter schon ein Nachbarraum liegt.
-	if auswahl >= 0 and String(modell.raeume[auswahl].get("typ", "")) != "Flur":
-		griff = _getroffener_griff(position, _raum_bildschirm_rect(auswahl))
-		if griff != Vector2.ZERO:
-			getroffen = auswahl
-	if getroffen < 0:
-		getroffen = _raum_an_bildschirmposition(position)
-	if getroffen < 0:
-		auswahl = -1
-		raum_ausgewaehlt.emit(-1)
-		queue_redraw()
-		return
-	auswahl = getroffen
-	raum_ausgewaehlt.emit(auswahl)
-	if String(modell.raeume[auswahl].get("typ", "")) == "Flur":
-		queue_redraw()
-		return
-	drag_start_maus = _bildschirm_zu_welt(position)
-	drag_start_position = modell.position(auswahl)
-	drag_start_groesse = modell.groesse(auswahl)
-	drag_vorschau_position = drag_start_position
-	drag_vorschau_groesse = drag_start_groesse
-	drag_gueltig = true
-	drag_ecke = griff
-	drag_modus = "groesse" if drag_ecke != Vector2.ZERO else "verschieben"
-	mouse_default_cursor_shape = _griff_cursor(drag_ecke) if drag_ecke != Vector2.ZERO else Control.CURSOR_MOVE
-	accept_event()
-
-func _ziehen_aktualisieren(position: Vector2) -> void:
-	var maus_welt := _bildschirm_zu_welt(position)
-	var delta := maus_welt - drag_start_maus
-	if drag_modus == "verschieben":
-		# Auch bei Viertelmeter-Mitten den Versatz rastern, nicht die absolute Position.
-		drag_vorschau_position = drag_start_position + Vector2(modell.raster(delta.x), modell.raster(delta.y))
-		drag_vorschau_groesse = drag_start_groesse
-		mouse_default_cursor_shape = Control.CURSOR_MOVE
-		geometrie_angefordert.emit(auswahl, drag_vorschau_position, drag_vorschau_groesse)
-	else:
-		var neue_groesse := drag_start_groesse
-		# Nur die gezogene Achse veraendern. Die Mausbewegung wird relativ zum
-		# Drag-Start gerastert; kleine Bewegungen versetzen den Raum noch nicht.
-		if drag_ecke.x != 0:
-			neue_groesse.x = maxf(1.0, drag_start_groesse.x + modell.raster(drag_ecke.x * delta.x))
-		if drag_ecke.y != 0:
-			neue_groesse.y = maxf(1.0, drag_start_groesse.y + modell.raster(drag_ecke.y * delta.y))
-		# Aus der gerasterten Groesse die Mitte ableiten: Gegenkante bleibt exakt fest.
-		# Dabei sind auch Viertelmeter fuer die Mitte korrekt (0,5 m / 2).
-		var neue_position := drag_start_position + Vector2(drag_ecke.x * (neue_groesse.x - drag_start_groesse.x),
-			drag_ecke.y * (neue_groesse.y - drag_start_groesse.y)) / 2.0
-		drag_vorschau_position = neue_position
-		drag_vorschau_groesse = neue_groesse
-		mouse_default_cursor_shape = _griff_cursor(drag_ecke)
-		geometrie_angefordert.emit(auswahl, neue_position, neue_groesse)
-	queue_redraw()
-	accept_event()
+	elif event is InputEventMouseMotion:
+		_hover_cursor(event.position)
 
 func geometrie_ergebnis(gueltig: bool) -> void:
 	drag_gueltig = gueltig

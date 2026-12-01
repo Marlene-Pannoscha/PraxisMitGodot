@@ -97,16 +97,6 @@ func testen() -> void:
 	var aktive_zahlen: Dictionary = szene.simulation.PersonalzahlenLesen()
 	var aktive_ids := VERWALTUNG.zuordnungen_aus_plan(szene.personal_plan)
 	szene.bau_fenster.vorbereiten(szene.praxis_layout.als_json_text(), standard.standard_json_text())
-	var original_layout: String = szene.praxis_layout.als_json_text()
-	var raum_index: int = szene.bau_fenster.entwurf._raum_index("Schwester")
-	# Der grosse Bestandsraum reicht fast bis zum Aussenrand. Fuer diesen
-	# Test einen kleineren Entwurf mit Platz zum horizontalen Ziehen verwenden.
-	szene.bau_fenster.entwurf.groesse_setzen(raum_index, Vector2(4, 4))
-	szene.bau_fenster.entwurf.verschieben(raum_index, Vector2(6, 4))
-	var position: Vector2 = szene.bau_fenster.entwurf.position(raum_index)
-	szene.bau_fenster.raum_in_3d_verschieben(raum_index, position + Vector2(0.5, 0))
-	pruefe(szene.bau_fenster.entwurf.position(raum_index) == position + Vector2(0.5, 0)
-		and szene.praxis_layout.als_json_text() == original_layout, "Ziehen in der 3D-Ansicht aendert nur den gemeinsamen Entwurf")
 	szene._bau_dialog_vorschau(entwurf.daten)
 	szene._bau_vorschau_anwenden()
 	pruefe(szene.simulation.PersonalzahlenLesen() == aktive_zahlen and VERWALTUNG.zuordnungen_aus_plan(szene.personal_plan) == aktive_ids, "3D-Vorschau veraendert weder Kernzahlen noch aktive Besetzung")
@@ -139,7 +129,7 @@ func testen() -> void:
 	pruefe(bool(neu.simulation.ZustandLesen()["abgeschlossen"]), "Simulation mit zusaetzlichem Personal laeuft bis Tagesende")
 	var ereignis_im_neuen_raum := false
 	var arztweg_im_neuen_raum := false
-	for ereignis in neu.simulation.DarstellungsplanLesen():
+	for ereignis in neu.ereignisse:
 		if ereignis.get("eventTyp", "") == "geht_zur_schwester" and int(ereignis.get("schwesterId", 0)) == 3 and ereignis.get("raumId", "") == schwester["id"]:
 			ereignis_im_neuen_raum = true
 		if ereignis.get("eventTyp", "") == "geht_zum_arzt" and int(ereignis.get("arztId", 0)) == 3 and ereignis.get("raumId", "") == arzt["id"]:

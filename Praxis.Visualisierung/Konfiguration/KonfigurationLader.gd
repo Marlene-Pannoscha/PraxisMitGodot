@@ -3,12 +3,17 @@ extends RefCounted
 ## Einheitlicher Zugang zur vollstaendigen praxis-layout.json und separaten Personaldaten.
 
 const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
+const RAUM_LAYOUT = preload("res://Raum3D/RaumLayout.gd")
 
 static func layout() -> Dictionary:
 	var modell = PRAXIS_LAYOUT.new()
 	var fehler: String = modell.laden()
 	if not fehler.is_empty():
 		push_error(fehler)
+		return {}
+	var raum_fehler: PackedStringArray = RAUM_LAYOUT.new(modell.daten).pruefen()
+	if not raum_fehler.is_empty():
+		push_error("Ungueltiges Praxislayout:\n" + "\n".join(raum_fehler))
 		return {}
 	return modell.daten
 
@@ -29,10 +34,9 @@ static func punkt2(werte: Array) -> Vector2:
 static func punkt3(werte: Array) -> Vector3:
 	return Vector3(float(werte[0]), float(werte[1]), float(werte[2]))
 
-static func stationen(layout_daten: Variant = null) -> Dictionary:
+static func stationen() -> Dictionary:
 	var ergebnis := {}
-	var quelle: Dictionary = layout() if layout_daten == null else layout_daten
-	var daten: Dictionary = quelle.get("stationen", {})
+	var daten: Dictionary = layout().get("stationen", {})
 	for id in daten:
 		ergebnis[id] = punkt2(daten[id])
 	return ergebnis
