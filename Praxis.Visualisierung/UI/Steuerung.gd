@@ -9,6 +9,8 @@ signal start_pause_angefordert
 signal reset_angefordert
 signal geschwindigkeit_geaendert(wert: float)
 signal kamera_reset_angefordert
+signal auswertung_angefordert
+signal schnelllauf_angefordert
 
 var modus_auswahl: OptionButton
 var personal_button: Button
@@ -19,6 +21,8 @@ var speed_label: Label
 var speed_slider: HSlider
 var zeit_label: Label
 var status_label: Label
+var auswertung_button: Button
+var schnelllauf_button: Button
 
 func bauen(haupt: Control) -> void:
 	haupt.theme = STIL.erstellen()
@@ -73,17 +77,17 @@ func bauen(haupt: Control) -> void:
 	steuerung.size = Vector2(1236, 44)
 	steuerung.add_theme_constant_override("separation", 12)
 	haupt.add_child(steuerung)
-	play_button = _button("Start", Vector2(100, 44))
+	play_button = _button("Start", Vector2(90, 44))
 	STIL.primaer(play_button)
 	play_button.pressed.connect(start_pause_angefordert.emit)
 	steuerung.add_child(play_button)
-	reset_button = _button("Reset", Vector2(86, 44))
+	reset_button = _button("Reset", Vector2(74, 44))
 	reset_button.tooltip_text = "Aktuellen Simulationslauf zurücksetzen"
 	reset_button.pressed.connect(reset_angefordert.emit)
 	steuerung.add_child(reset_button)
 	speed_label = Label.new()
 	speed_label.text = "Geschwindigkeit: 1.00x"
-	speed_label.custom_minimum_size = Vector2(170, 44)
+	speed_label.custom_minimum_size = Vector2(153, 44)
 	speed_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	speed_label.add_theme_font_size_override("font_size", 14)
 	steuerung.add_child(speed_label)
@@ -92,7 +96,7 @@ func bauen(haupt: Control) -> void:
 	speed_slider.max_value = 5.0
 	speed_slider.step = 0.25
 	speed_slider.value = 1.0
-	speed_slider.custom_minimum_size = Vector2(150, 44)
+	speed_slider.custom_minimum_size = Vector2(116, 44)
 	speed_slider.tooltip_text = "Wiedergabegeschwindigkeit: 0,5× bis 5×"
 	speed_slider.value_changed.connect(geschwindigkeit_geaendert.emit)
 	steuerung.add_child(speed_slider)
@@ -107,6 +111,16 @@ func bauen(haupt: Control) -> void:
 	var kamera_button := _button("Ansicht zurücksetzen", Vector2(184, 44))
 	kamera_button.pressed.connect(kamera_reset_angefordert.emit)
 	steuerung.add_child(kamera_button)
+	auswertung_button = _button("Auswertung", Vector2(118, 44))
+	auswertung_button.tooltip_text = "Diagramme des abgeschlossenen Simulationslaufs"
+	auswertung_button.disabled = true
+	auswertung_button.pressed.connect(auswertung_angefordert.emit)
+	steuerung.add_child(auswertung_button)
+	schnelllauf_button = _button("Nur Simulation", Vector2(130, 44))
+	schnelllauf_button.tooltip_text = "Offline-Tag ab 08:00 Uhr ohne Animation ausführen und die Auswertung öffnen"
+	schnelllauf_button.disabled = true
+	schnelllauf_button.pressed.connect(schnelllauf_angefordert.emit)
+	steuerung.add_child(schnelllauf_button)
 	status_label = Label.new()
 	status_label.position = Vector2(24, 752)
 	status_label.size = Vector2(1232, 40)

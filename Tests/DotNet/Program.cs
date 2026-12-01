@@ -60,3 +60,29 @@ if (args.Length == 2 && args[0] == "--export")
     File.WriteAllText(args[1], JsonSerializer.Serialize(originalEvents, new JsonSerializerOptions
     { PropertyNamingPolicy = JsonNamingPolicy.CamelCase, WriteIndented = true }));
 }
+if (args.Length == 2 && args[0] == "--export-auswertungsreferenz")
+{
+    var referenz = new
+    {
+        Ereignisse = originalEvents,
+        Personal = personalzahlen,
+        Stationen = new
+        {
+            Rezeption = new { Warten = original.RezeptionsWartezeiten, Bedienung = original.RezeptionsBehandlungszeiten },
+            Schwester = new
+            {
+                Warten = original.SchwesternWartezeiten,
+                Bedienung = original.SchwesternBehandlungszeitenMitTermin.Concat(original.SchwesternBehandlungszeitenOhneTermin)
+            },
+            Arzt = new
+            {
+                Warten = original.Wartezeiten,
+                Bedienung = original.ArztBehandlungszeitenMitTermin.Concat(original.ArztBehandlungszeitenOhneTermin)
+            }
+        }
+    };
+    File.WriteAllText(args[1], JsonSerializer.Serialize(referenz, new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase
+    }));
+}
