@@ -1,9 +1,10 @@
 @tool
 extends RefCounted
-## Einheitlicher Zugang zur vollstaendigen praxis-layout.json und separaten Personaldaten.
+## Layoutdaten aus Godot; Personalvorlagen ueber den zentralen Simulationslader.
 
 const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
 const RAUM_LAYOUT = preload("res://Raum3D/RaumLayout.gd")
+const PERSONAL_KONFIGURATION = preload("res://Anbindung/PersonalKonfigurationBridge.cs")
 
 static func layout() -> Dictionary:
 	var modell = PRAXIS_LAYOUT.new()
@@ -19,11 +20,19 @@ static func layout() -> Dictionary:
 
 static func lesen(dateiname: String) -> Dictionary:
 	var pfad := "res://Konfiguration/" + dateiname
-	if not FileAccess.file_exists(pfad):
-		push_error("Konfiguration fehlt: " + pfad)
-		return {}
+	var inhalt: String
+	if dateiname == "personal.json":
+		# Eine Quelle fuer Simulation und Anzeige, auch nach einem Export ohne Quellordner.
+		inhalt = PERSONAL_KONFIGURATION.new().Lesen()
+		if inhalt.is_empty():
+			return {}
+	else:
+		if not FileAccess.file_exists(pfad):
+			push_error("Konfiguration fehlt: " + pfad)
+			return {}
+		inhalt = FileAccess.get_file_as_string(pfad)
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(pfad)) != OK or not json.data is Dictionary:
+	if json.parse(inhalt) != OK or not json.data is Dictionary:
 		push_error("Ungueltige Konfiguration: " + pfad)
 		return {}
 	return json.data

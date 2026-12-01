@@ -1,0 +1,147 @@
+{
+  "vergleich": "Neuer Ablauf mit/ohne Rollenwechsel",
+  "seed": 42,
+  "oeffnungsdauerMinuten": 480,
+  "resultate": [
+    {
+      "szenario": "Aktuelle Besetzung",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel, nur Stammrolle",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 4.69335720942983,
+          "wartezeitSchwester": 3.6686509878095204,
+          "wartezeitArzt": 11.450718485798122,
+          "gesamtprozesszeit": 34.00102634124412,
+          "maximaleWartezeitRezeption": 17.675590530000022,
+          "maximaleWartezeitSchwester": 23.53159022833333,
+          "maximaleWartezeitArzt": 59.72147497166668,
+          "maximaleGesamtprozesszeit": 93.62027429999998,
+          "behandlungsauslastungProzent": 46.81213635182292,
+          "personenauslastungProzent": {
+            "R1": 43.283759612499985,
+            "S1": 38.08710428229167,
+            "A1": 53.495032946875014,
+            "A2": 52.38264856562498
+          },
+          "rollenwechselPersonen": []
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 2.40500284270468,
+          "wartezeitSchwester": 1.8949183446666682,
+          "wartezeitArzt": 11.373135478685446,
+          "gesamtprozesszeit": 29.363071874272297,
+          "maximaleWartezeitRezeption": 15.043409293333355,
+          "maximaleWartezeitSchwester": 12.627304301666669,
+          "maximaleWartezeitArzt": 76.25337685,
+          "maximaleGesamtprozesszeit": 114.33991156333335,
+          "behandlungsauslastungProzent": 46.81213635182292,
+          "personenauslastungProzent": {
+            "R1": 35.71371191249998,
+            "S1": 38.24274473124998,
+            "A1": 54.566446377083366,
+            "A2": 58.72564238645834
+          },
+          "rollenwechselPersonen": [
+            "R1",
+            "S1",
+            "A1"
+          ]
+        }
+      ]
+    },
+    {
+      "szenario": "Eine weitere Schwester-Vorlage (S2)",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel, nur Stammrolle",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 2,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 4.331355475307019,
+          "wartezeitSchwester": 0.5193406444285722,
+          "wartezeitArzt": 11.893159073521128,
+          "gesamtprozesszeit": 32.26749425701879,
+          "maximaleWartezeitRezeption": 16.827482830000008,
+          "maximaleWartezeitSchwester": 7.505006519999995,
+          "maximaleWartezeitArzt": 64.48118545833336,
+          "maximaleGesamtprozesszeit": 91.20412617500003,
+          "behandlungsauslastungProzent": 37.44970908145834,
+          "personenauslastungProzent": {
+            "R1": 43.28375961249996,
+            "S1": 19.42976742916667,
+            "S2": 18.657336853124985,
+            "A1": 54.36005025972225,
+            "A2": 51.51763125277774
+          },
+          "rollenwechselPersonen": []
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 2,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 0.6974513097953223,
+          "wartezeitSchwester": 0.7414430547142846,
+          "wartezeitArzt": 13.240896257605636,
+          "gesamtprozesszeit": 27.89234659826291,
+          "maximaleWartezeitRezeption": 4.862089490000017,
+          "maximaleWartezeitSchwester": 16.22328236333334,
+          "maximaleWartezeitArzt": 89.27495357500001,
+          "maximaleGesamtprozesszeit": 114.39454858000002,
+          "behandlungsauslastungProzent": 37.44970908145835,
+          "personenauslastungProzent": {
+            "R1": 26.62684087604167,
+            "S1": 26.79580913402778,
+            "S2": 25.992150157638886,
+            "A1": 49.13684941840281,
+            "A2": 58.69689582118054
+          },
+          "rollenwechselPersonen": [
+            "R1",
+            "S1",
+            "A1"
+          ]
+        }
+      ]
+    }
+  ]
+}

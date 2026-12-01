@@ -14,13 +14,15 @@ var platz_labels: Dictionary = {}
 var standardwerte: Dictionary = {}
 var arbeitsplaetze: Array = []
 var meldung: Label
-# Lokale Kopie: Auswahlaenderungen beeinflussen den aktiven Simulationslauf noch nicht.
+# Lokale Kopie: Aenderungen der Personenzahl beeinflussen den aktiven Lauf noch nicht.
 var personen: Array = []
 var vorlagen: Array = []
-var rollen_felder: Dictionary = {}
 var personen_tabelle: GridContainer
 var einsatz_label: Label
 var personen_fehler := ""
+var neue_stammrolle: OptionButton
+var hinzufuegen_button: Button
+var qualifikations_felder: Dictionary = {}
 
 func _ready() -> void:
 	title = "Personal – Offline"
@@ -43,7 +45,7 @@ func _ready() -> void:
 	inhalt.add_theme_constant_override("separation", 10)
 	add_child(inhalt)
 	var hinweis := Label.new()
-	hinweis.text = "Personal nach Stammrolle einstellen und Einsatzrollen für den nächsten Lauf wählen.\nÜbernehmen verwirft den aktuellen Lauf und startet neu ab 08:00 Uhr."
+	hinweis.text = "Person hinzufügen: Stammrolle wählen, danach Qualifikationen ankreuzen.\nÜbernehmen verwirft den aktuellen Lauf und startet neu ab 08:00 Uhr."
 	inhalt.add_child(hinweis)
 	var tabelle := GridContainer.new()
 	tabelle.columns = 4
@@ -75,14 +77,27 @@ func _ready() -> void:
 		tabelle.add_child(platz)
 		platz_labels[rolle] = platz
 	var ueberschrift := Label.new()
-	ueberschrift.text = "Einsatz je Person (für den gesamten neuen Lauf)"
+	ueberschrift.text = "Personal und Qualifikationen"
 	inhalt.add_child(ueberschrift)
+	var hinzufuegen := HBoxContainer.new()
+	inhalt.add_child(hinzufuegen)
+	var stamm_hinweis := Label.new()
+	stamm_hinweis.text = "Stammrolle der neuen Person:"
+	hinzufuegen.add_child(stamm_hinweis)
+	neue_stammrolle = OptionButton.new()
+	for rolle in VERWALTUNG.ROLLEN:
+		neue_stammrolle.add_item(rolle)
+	hinzufuegen.add_child(neue_stammrolle)
+	hinzufuegen_button = Button.new()
+	hinzufuegen_button.text = "Person hinzufügen"
+	hinzufuegen_button.pressed.connect(_person_hinzufuegen)
+	hinzufuegen.add_child(hinzufuegen_button)
 	var scroll := ScrollContainer.new()
 	scroll.custom_minimum_size.y = 140
 	scroll.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	inhalt.add_child(scroll)
 	personen_tabelle = GridContainer.new()
-	personen_tabelle.columns = 3
+	personen_tabelle.columns = 5
 	personen_tabelle.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	personen_tabelle.add_theme_constant_override("h_separation", 18)
 	personen_tabelle.add_theme_constant_override("v_separation", 6)
@@ -95,11 +110,11 @@ func _ready() -> void:
 	meldung.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	inhalt.add_child(meldung)
 	var fuss := Label.new()
-	fuss.text = "Mindestens eine Person je Einsatzrolle. Jede Person zählt genau einmal.\nÄnderungen gelten für diese Sitzung; keine automatischen Rollenwechsel.\nDie Simulationsdateien werden nicht gespeichert."
+	fuss.text = "Freies Personal übernimmt automatisch passende Aufgaben.\nQualifikationen und eingestellte Personen bestimmen die möglichen Einsätze.\nDie Simulationsdateien werden nicht gespeichert."
 	inhalt.add_child(fuss)
 
 ## Bei jedem Oeffnen den aktiven Zustand kopieren. So sind zuvor abgebrochene Entwuerfe weg.
-## aktuell/standard stammen aus dem Kern; Personen und Qualifikationen kommen aus Godot.
+## Zahlen und Personalvorlagen stammen aus dem Kern; Godot bearbeitet nur den lokalen Entwurf.
 func vorbereiten(aktuell: Dictionary, standard: Dictionary, plaetze: Array, aktive_personen: Array = [], personal_vorlagen: Array = []) -> void:
 	standardwerte = standard.duplicate()
 	arbeitsplaetze = plaetze
@@ -123,18 +138,21 @@ func _eingabe_geaendert(_wert: float) -> void:
 	_personen_aktualisieren()
 
 ## Nach einer Aenderung der Zahlenfelder die Personenliste neu aufbauen.
-## Bereits gewaehlte Einsaetze bleiben erhalten. Vorlagen bestimmen die Qualifikationen
-## und Startrollen der neu eingestellten Personen, etwa die flexible zweite Schwester.
+## Vorhandene Einsaetze bleiben erhalten. Vorlagen bestimmen die Qualifikationen
+## und Startrollen der neu eingestellten Personen; die Laufzeitvergabe erfolgt im Kern.
 func _personen_aktualisieren() -> void:
 	var entwurf: Dictionary = VERWALTUNG.personen_erstellen(eingaben(), vorlagen, personen)
 	personen_fehler = String(entwurf["fehler"])
 	if personen_fehler.is_empty():
 		personen = entwurf["personen"]
+	_tabelle_aufbauen()
+
+func _tabelle_aufbauen() -> void:
+	qualifikations_felder.clear()
 	for kind in personen_tabelle.get_children():
 		personen_tabelle.remove_child(kind)
 		kind.queue_free()
-	rollen_felder.clear()
-	for text in ["Person", "Qualifikationen", "Einsatzrolle"]:
+	for text in ["Person", "Stammrolle", "Qualifikationen", "Startrolle", ""]:
 		var kopf := Label.new()
 		kopf.text = text
 		personen_tabelle.add_child(kopf)
@@ -142,30 +160,72 @@ func _personen_aktualisieren() -> void:
 		var name_label := Label.new()
 		name_label.text = String(person["id"])
 		personen_tabelle.add_child(name_label)
-		var qualifikationen := Label.new()
-		qualifikationen.text = ", ".join(person["qualifikationen"])
+		var stammrolle := Label.new()
+		stammrolle.text = String(person["stammrolle"])
+		personen_tabelle.add_child(stammrolle)
+		var qualifikationen := HBoxContainer.new()
 		personen_tabelle.add_child(qualifikationen)
-		var auswahl := OptionButton.new()
-		# Die Liste enthaelt ausschliesslich Qualifikationen dieser konkreten Person.
-		# Personen mit nur einer Qualifikation erhalten keine umschaltbare Auswahl.
-		for rolle in person["qualifikationen"]:
-			auswahl.add_item(String(rolle))
-			auswahl.set_item_metadata(auswahl.item_count - 1, rolle)
-			if rolle == person["einsatzrolle"]:
-				auswahl.select(auswahl.item_count - 1)
-		auswahl.disabled = auswahl.item_count == 1
-		auswahl.item_selected.connect(_rolle_waehlen.bind(String(person["id"])))
-		personen_tabelle.add_child(auswahl)
-		rollen_felder[person["id"]] = auswahl
+		var id := String(person["id"])
+		qualifikations_felder[id] = {}
+		for rolle in VERWALTUNG.ROLLEN:
+			var feld := CheckBox.new()
+			feld.text = rolle
+			feld.button_pressed = rolle in person["qualifikationen"]
+			feld.disabled = rolle == person["stammrolle"]
+			feld.tooltip_text = "Die Stammrolle bleibt immer qualifiziert." if feld.disabled else "Diese Person darf Aufgaben als %s übernehmen." % rolle
+			feld.toggled.connect(_qualifikation_geaendert.bind(id, rolle))
+			qualifikationen.add_child(feld)
+			qualifikations_felder[id][rolle] = feld
+		var startrolle := Label.new()
+		startrolle.text = String(person["einsatzrolle"])
+		personen_tabelle.add_child(startrolle)
+		var entfernen := Button.new()
+		entfernen.text = "Entfernen"
+		entfernen.disabled = VERWALTUNG.personen_zahlen(personen, "stammrolle")[person["stammrolle"]] <= 1
+		entfernen.tooltip_text = "Mindestens eine Person je Stammrolle muss bleiben."
+		entfernen.pressed.connect(_person_entfernen.bind(id))
+		personen_tabelle.add_child(entfernen)
 	_pruefen()
 
-## Aendert nur den Entwurf und prueft danach erneut Mindestbesetzung und Arbeitsplatzbedarf.
-func _rolle_waehlen(index: int, personal_id: String) -> void:
-	var auswahl: OptionButton = rollen_felder[personal_id]
+func _zahlen_synchronisieren() -> void:
+	var zahlen: Dictionary = VERWALTUNG.personen_zahlen(personen, "stammrolle")
+	for rolle in VERWALTUNG.ROLLEN:
+		felder[rolle].set_value_no_signal(zahlen[rolle])
+
+func _person_hinzufuegen() -> void:
+	var rolle: String = VERWALTUNG.ROLLEN[neue_stammrolle.selected]
+	personen.append(VERWALTUNG.neue_person(rolle, personen, vorlagen))
+	personen_fehler = ""
+	_zahlen_synchronisieren()
+	_tabelle_aufbauen()
+
+func _person_entfernen(id: String) -> void:
+	for index in personen.size():
+		if personen[index]["id"] != id:
+			continue
+		if VERWALTUNG.personen_zahlen(personen, "stammrolle")[personen[index]["stammrolle"]] <= 1:
+			return
+		personen.remove_at(index)
+		personen_fehler = ""
+		_zahlen_synchronisieren()
+		_tabelle_aufbauen()
+		return
+
+func _qualifikation_geaendert(aktiv: bool, id: String, rolle: String) -> void:
 	for person in personen:
-		if person["id"] == personal_id:
-			person["einsatzrolle"] = String(auswahl.get_item_metadata(index))
-	_pruefen()
+		if person["id"] != id or rolle == person["stammrolle"]:
+			continue
+		if aktiv and rolle not in person["qualifikationen"]:
+			person["qualifikationen"].append(rolle)
+		elif not aktiv:
+			person["qualifikationen"].erase(rolle)
+		person["individuell"] = true
+		if person["einsatzrolle"] not in person["qualifikationen"]:
+			person["einsatzrolle"] = person["stammrolle"]
+			_tabelle_aufbauen()
+		else:
+			_pruefen()
+		return
 
 ## Eine tiefe Kopie verhindert, dass Empfaenger versehentlich den Fensterentwurf veraendern.
 func personen_eingaben() -> Array:
@@ -184,24 +244,9 @@ func _pruefen() -> bool:
 	var fehlertext := personen_fehler if not personen_fehler.is_empty() else String(plan["fehler"])
 	var zahlen: Dictionary = VERWALTUNG.personen_zahlen(personen)
 	einsatz_label.text = "Neuer Lauf: %d Rezeption · %d Schwestern · %d Ärzte" % [zahlen["Rezeption"], zahlen["Schwester"], zahlen["Arzt"]]
-	# Alternativen nur anbieten, wenn nach dem Wechsel alle Einsatzrollen und Plaetze passen.
-	for person_index in personen.size():
-		var person: Dictionary = personen[person_index]
-		var auswahl: OptionButton = rollen_felder[person["id"]]
-		for index in auswahl.item_count:
-			if index == auswahl.selected:
-				auswahl.set_item_disabled(index, false)
-				continue
-			var kandidat: Array = personen.duplicate(true)
-			# Jede Alternative probeweise auf einer Kopie planen. Dadurch laesst sich
-			# ein unzulaessiger Wechsel deaktivieren, ohne Personen tatsaechlich umzusetzen.
-			kandidat[person_index]["einsatzrolle"] = String(auswahl.get_item_metadata(index))
-			var wechsel: Dictionary = VERWALTUNG.personen_planen(kandidat, arbeitsplaetze)
-			auswahl.set_item_disabled(index, not String(wechsel["fehler"]).is_empty())
-		auswahl.tooltip_text = "Nur qualifizierte Einsätze mit freiem Arbeitsplatz und mindestens einer Person je Einsatzrolle."
 	get_ok_button().disabled = not fehlertext.is_empty()
 	if fehlertext.is_empty():
-		meldung.text = "Die Einsatzrollen passen zu den vorhandenen Arbeitsplätzen.\nWirksam erst mit Übernehmen & neu starten."
+		meldung.text = "Die Startbesetzung passt zu den vorhandenen Arbeitsplätzen.\nWirksam erst mit Übernehmen & neu starten."
 		meldung.add_theme_color_override("font_color", Color("#245f3e"))
 	else:
 		fehler_anzeigen(fehlertext)
@@ -216,7 +261,7 @@ func _standardwerte_laden(aktion: StringName) -> void:
 		return
 	for rolle in VERWALTUNG.ROLLEN:
 		felder[rolle].set_value_no_signal(int(standardwerte[rolle]))
-	# Standardrollen aus personal.json statt Rollen des aktiven Laufs verwenden.
+	# Standardrollen aus den Personalvorlagen des Kerns statt aus dem aktiven Lauf verwenden.
 	personen = []
 	_personen_aktualisieren()
 

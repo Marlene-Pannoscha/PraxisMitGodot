@@ -171,6 +171,7 @@ func _process(delta: float) -> void:
 		_aktualisiere_gruppenblasen()
 	for figur in personal_figuren:
 		figur.aktualisieren(animations_delta)
+	_aktualisiere_personalzustand()
 
 func _baue_patienten_ebene() -> void:
 	# Grundriss, Möbel und Figuren teilen dieselbe echte 3D-Welt.
@@ -226,14 +227,14 @@ func _baue_patienten_ebene() -> void:
 		schild.no_depth_test = true
 		patienten_welt.add_child(schild)
 
-## Verbindet die Godot-Personen mit dem vorhandenen Offline-Kern: Erst die gesamte
+## Verbindet die Personalvorlagen des Kerns mit dem vorhandenen Offline-Lauf: Erst die gesamte
 ## Besetzung pruefen, danach Einsatzkapazitaeten uebergeben und Figuren erstellen.
 func _baue_personal() -> String:
 	var plaetze: Array
 	if offline_modus:
 		var konfiguration: Dictionary = KONFIGURATION.lesen("personal.json")
 		if not konfiguration.get("personal") is Array:
-			return "personal.json braucht eine gueltige Personenliste."
+			return "Die Simulations-Personalkonfiguration braucht eine gueltige Personenliste."
 		personal_vorlagen = konfiguration["personal"].duplicate(true)
 		var vorlagen_fehler: String = PERSONAL_VERWALTUNG.personen_pruefen(personal_vorlagen)
 		if not vorlagen_fehler.is_empty():
@@ -264,12 +265,12 @@ func _baue_personal() -> String:
 			plan = PERSONAL_VERWALTUNG.personen_planen(entwurf["personen"], layout_daten["arbeitsplaetze"], zuordnungen)
 		if not String(plan["fehler"]).is_empty():
 			return String(plan["fehler"])
-		if plan["anzahlen"] != simulation.PersonalzahlenLesen():
-			# Der Kern erhaelt ausschliesslich Anzahlen je Einsatzrolle. Qualifikationen,
-			# stabile IDs und Aussehen bleiben in Godot; Kern-Quelldateien werden nicht geaendert.
-			var kern_fehler: String = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
-			if not kern_fehler.is_empty():
-				return kern_fehler
+		plan = PERSONAL_VERWALTUNG.plan_mit_aktuellen_vorlagen(plan, personal_vorlagen, layout_daten["arbeitsplaetze"])
+		if not String(plan["fehler"]).is_empty():
+			return String(plan["fehler"])
+		var kern_fehler := _dynamischen_personalplan_anwenden(plan)
+		if not kern_fehler.is_empty():
+			return kern_fehler
 		plaetze = plan["plaetze"]
 	else:
 		# Das bestehende Serverprotokoll liefert noch keine Personalzahlen.
@@ -285,6 +286,34 @@ func _personalplan_anwenden(plaetze: Array) -> void:
 	personal_figuren = PERSONAL_VERWALTUNG.erstellen(patienten_welt, plaetze)
 	if offline_modus:
 		timeline.personal_zuordnen(plaetze)
+		_aktualisiere_personalzustand()
+
+## Layoutwege sind Eingabedaten. Auswahl, Reservierung und Zeitberechnung erfolgen im Kern.
+func _dynamischen_personalplan_anwenden(plan: Dictionary) -> String:
+	var wege: Array = []
+	for von in layout_daten["arbeitsplaetze"]:
+		for nach in layout_daten["arbeitsplaetze"]:
+			if von["id"] == nach["id"]:
+				continue
+			var start := KONFIGURATION.punkt2(von["position"])
+			var ziel := KONFIGURATION.punkt2(nach["position"])
+			wege.append({"von": von["id"], "nach": nach["id"], "punkte": timeline.raum_wege.wegpunkte(start, ziel)})
+	var personen: Array = plan.get("personen", PERSONAL_VERWALTUNG.personen_aus_plan(plan["plaetze"]))
+	return simulation.PersonalEinsatzplanAnwenden(personen, layout_daten["arbeitsplaetze"], plan["plaetze"], wege)
+
+func _aktualisiere_personalzustand() -> void:
+	if not offline_modus or not is_instance_valid(simulation) or not simulation.has_method("PersonalZustaendeLesen"):
+		return
+	for zustand in simulation.PersonalZustaendeLesen():
+		for figur in personal_figuren:
+			if figur.personal_id == String(zustand["id"]):
+				var platz_id := String(zustand["standortId"])
+				var winkel := 0.0
+				for platz in layout_daten["arbeitsplaetze"]:
+					if platz["id"] == platz_id:
+						winkel = deg_to_rad(float(platz["winkel_grad"]))
+				figur.simulationszustand_anwenden(zustand, winkel)
+				break
 
 func _entferne_personal() -> void:
 	for figur in personal_figuren:
@@ -304,7 +333,7 @@ func _personal_oeffnen() -> void:
 
 ## Eingaben veraendern den aktiven Lauf erst, wenn Validierung und neuer Vorlauf erfolgreich sind.
 ## anzahlen bezeichnet eingestellte Personen nach Stammrolle. Die Einsatzrollen in
-## personen bestimmen die tatsaechlichen Kernkapazitaeten fuer den neuen Tag.
+## personen bestimmen nur die Startpositionen; Aufgaben werden anschliessend im Kern verteilt.
 func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String:
 	var fehlermeldung := ""
 	if not offline_modus:
@@ -331,7 +360,7 @@ func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String
 		plan = PERSONAL_VERWALTUNG.personen_planen(personen, layout_daten["arbeitsplaetze"], PERSONAL_VERWALTUNG.zuordnungen_behalten(personen, personal_plan))
 		fehlermeldung = String(plan["fehler"])
 	if fehlermeldung.is_empty():
-		fehlermeldung = simulation.PersonalzahlenAnwenden(plan["anzahlen"])
+		fehlermeldung = _dynamischen_personalplan_anwenden(plan)
 	if not fehlermeldung.is_empty():
 		personal_fenster.fehler_anzeigen(fehlermeldung)
 		return fehlermeldung
@@ -840,6 +869,7 @@ func _simulation_zustand(zustand: Dictionary) -> void:
 			figur.queue_free()
 		patienten_figuren.clear()
 	laufzeit = float(zustand["zeit"])
+	_aktualisiere_personalzustand()
 	geschwindigkeit = float(zustand["geschwindigkeit"])
 	laeuft = bool(zustand["laeuft"])
 	lauf_abgeschlossen = bool(zustand["abgeschlossen"])
@@ -869,6 +899,10 @@ func _simulation_ereignis(ereignis: Dictionary) -> void:
 func _ereignis_mit_layoutziel(ereignis: Dictionary) -> Dictionary:
 	var ergebnis: Dictionary = ereignis.duplicate(true)
 	if not String(ergebnis.get("arbeitsplatzId", "")).is_empty():
+		for platz in layout_daten["arbeitsplaetze"]:
+			if String(platz["id"]) == String(ergebnis["arbeitsplatzId"]):
+				ergebnis["raumId"] = String(platz["raum_id"])
+				break
 		return ergebnis
 	var rolle := ""
 	var personal_nummer := 0

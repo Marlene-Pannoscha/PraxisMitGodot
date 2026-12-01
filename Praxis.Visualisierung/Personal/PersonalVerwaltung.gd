@@ -1,8 +1,8 @@
 extends RefCounted
 ## Uebernimmt im Offline-Modus die Personalzahlen und verteilt Figuren auf Layout-Arbeitsplaetze.
-## Einsatzrollen gelten fuer einen ganzen Lauf. Keine automatischen Rollenwechsel.
+## Startrollen und Startplaetze vorbereiten; laufende Aufgaben und Rollenwechsel verwaltet der Kern.
 ## Ablauf: Personenliste erstellen -> Qualifikationen pruefen -> Arbeitsplaetze planen.
-## Nur die daraus berechneten Einsatz-Anzahlen werden spaeter an den Kern uebergeben.
+## Die vollstaendige Besetzung und die Layout-Arbeitsplaetze werden an den Kern uebergeben.
 
 const PERSONAL = preload("res://Personal/Personal.gd")
 const ROLLEN: Array[String] = ["Rezeption", "Schwester", "Arzt"]
@@ -14,7 +14,19 @@ static func person_normalisieren(person: Dictionary) -> Dictionary:
 	var stammrolle := String(person.get("stammrolle", qualifikationen[0] if qualifikationen is Array and not qualifikationen.is_empty() else ""))
 	return {"id": String(person.get("id", "")), "qualifikationen": qualifikationen,
 		"stammrolle": stammrolle, "einsatzrolle": String(person.get("einsatzrolle", stammrolle)),
-		"modell": String(person.get("modell", stammrolle))}
+		"modell": String(person.get("modell", stammrolle)), "individuell": person.get("individuell", false) == true}
+
+## Neue Personen beginnen nur mit ihrer Stammqualifikation. Vorlagen-IDs sind reserviert.
+static func neue_person(rolle: String, personen: Array, vorlagen: Array = []) -> Dictionary:
+	assert(rolle in ROLLEN)
+	var praefix: String = {"Arzt": "A", "Schwester": "S", "Rezeption": "R"}[rolle]
+	var nummer := 1
+	var id := praefix + str(nummer)
+	while (personen + vorlagen).any(func(p): return String(p["id"]) == id):
+		nummer += 1
+		id = praefix + str(nummer)
+	return {"id": id, "stammrolle": rolle, "qualifikationen": [rolle],
+		"einsatzrolle": rolle, "modell": rolle, "individuell": true}
 
 ## Prueft die gesamte Personenliste vor der Planung; ein leerer Text bedeutet Erfolg.
 ## Eine gueltige Stammrolle allein erlaubt keinen Einsatz ohne passende Qualifikation.
@@ -81,12 +93,8 @@ static func personen_erstellen(anzahlen: Dictionary, vorlagen: Array, bisher: Ar
 			else:
 				# Zusatzpersonal entsteht erst durch die gewaehlte Anzahl im Fenster.
 				# Freie IDs werden gesucht; eine feste zweite Schwester gibt es hier nicht.
-				var nummer := 1
-				var id := "%s_%d" % [rolle.to_snake_case(), nummer]
-				while ids.has(id) or bekannt.has(id) or vorlagen.any(func(p): return String(p["id"]) == id) or bisher.any(func(p): return String(p["id"]) == id):
-					nummer += 1
-					id = "%s_%d" % [rolle.to_snake_case(), nummer]
-				person = _person_neu(id, rolle, kandidaten)
+				var neu := neue_person(rolle, personen, bisher + vorlagen)
+				person = _person_neu(neu["id"], rolle, kandidaten)
 			if ids.has(person["id"]):
 				return {"fehler": "Doppelte Personal-ID: " + String(person["id"]), "personen": []}
 			ids[person["id"]] = true
@@ -101,7 +109,7 @@ static func personen_aus_plan(plaetze: Array) -> Array:
 		var rolle := String(platz["rolle"])
 		personen.append({"id": String(platz["personal_id"]), "stammrolle": String(platz.get("stammrolle", rolle)),
 			"einsatzrolle": rolle, "qualifikationen": platz.get("qualifikationen", [rolle]).duplicate(),
-			"modell": String(platz.get("modell", rolle))})
+			"modell": String(platz.get("modell", rolle)), "individuell": platz.get("individuell", false) == true})
 	return personen
 
 ## Kern-IDs werden je Einsatzrolle neu nummeriert; die Person-ID bleibt stabil.
@@ -145,6 +153,7 @@ static func personen_planen(personen: Array, arbeitsplaetze: Array, zuordnungen:
 		platz["stammrolle"] = person["stammrolle"]
 		platz["qualifikationen"] = person["qualifikationen"].duplicate()
 		platz["modell"] = person["modell"]
+		platz["individuell"] = person["individuell"]
 	plan["anzahlen"] = zahlen
 	plan["personen"] = normalisiert
 	return plan
@@ -157,6 +166,31 @@ static func zuordnungen_behalten(personen: Array, plaetze: Array) -> Dictionary:
 			if person["id"] == platz["personal_id"] and person["einsatzrolle"] == platz["rolle"]:
 				zuordnungen[person["id"]] = platz["arbeitsplatz_id"]
 	return zuordnungen
+
+## Bekannte Vorlagen erhalten die zentrale Matrix auch bei gespeicherten Layouts.
+## Nur die bisherigen Standard-IDs werden migriert; eigene Personen bleiben erhalten.
+## Anzahl und passende Startplaetze bleiben bestehen. Keine Datei wird hier gespeichert.
+static func plan_mit_aktuellen_vorlagen(plan: Dictionary, vorlagen: Array, arbeitsplaetze: Array) -> Dictionary:
+	var alte_ids := {"schwester_1": "S1", "schwester_2": "S2", "schwester_3": "S3",
+		"rezeption_1": "R1", "arzt_1": "A1", "arzt_2": "A2"}
+	var nach_id := {}
+	for vorlage in vorlagen:
+		nach_id[String(vorlage["id"])] = person_normalisieren(vorlage)
+	var personen: Array = []
+	var zuordnungen := {}
+	for platz in plan["plaetze"]:
+		var person: Dictionary = personen_aus_plan([platz])[0]
+		var id := String(person["id"])
+		if not nach_id.has(id) and alte_ids.has(id) and nach_id.has(alte_ids[id]):
+			id = alte_ids[id]
+		if nach_id.has(id) and not person["individuell"]:
+			var startrolle := String(person["einsatzrolle"])
+			person = nach_id[id].duplicate(true)
+			person["einsatzrolle"] = startrolle if startrolle in person["qualifikationen"] else person["stammrolle"]
+		personen.append(person)
+		if person["einsatzrolle"] == platz["rolle"]:
+			zuordnungen[person["id"]] = platz["arbeitsplatz_id"]
+	return personen_planen(personen, arbeitsplaetze, zuordnungen)
 
 ## Erst den gesamten Plan pruefen, damit bei Platzmangel keine unvollstaendige Besetzung entsteht.
 ## Explizite Zuordnungen bleiben erhalten; weitere Personen erhalten freie passende Plaetze.
@@ -301,16 +335,26 @@ static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plae
 
 ## Erzeugt fuer den Bauentwurf eine freie ID ohne die Identitaet einer alten Person zu kopieren.
 static func _weitere_person(rolle: String, personen: Array, alte_plaetze: Array, vorlagen: Array = []) -> Dictionary:
+	for eintrag in vorlagen:
+		var vorlage := person_normalisieren(eintrag)
+		if vorlage["stammrolle"] == rolle and not personen.any(func(p): return p["id"] == vorlage["id"]) and not alte_plaetze.any(func(p): return p["personal_id"] == vorlage["id"]):
+			vorlage["einsatzrolle"] = rolle
+			return vorlage
+	if not vorlagen.is_empty():
+		var neu := neue_person(rolle, personen, vorlagen + personen_aus_plan(alte_plaetze))
+		return _person_neu(neu["id"], rolle, personen + vorlagen)
 	var nummer := 1
-	var id := "%s_%d" % [rolle.to_snake_case(), nummer]
+	# Alte rein numerische Layoutplanung ohne Vorlagen bleibt kompatibel.
+	var muster := "%s_%d" if vorlagen.is_empty() else "%s_extra_%d"
+	var id := muster % [rolle.to_snake_case(), nummer]
 	while personen.any(func(p): return String(p["id"]) == id) or alte_plaetze.any(func(p): return String(p["personal_id"]) == id):
 		nummer += 1
-		id = "%s_%d" % [rolle.to_snake_case(), nummer]
+		id = muster % [rolle.to_snake_case(), nummer]
 	return _person_neu(id, rolle, personen + vorlagen)
 
 ## Zusatzpersonal uebernimmt Qualifikationen und Modell der letzten Vorlage seiner
-## Stammrolle. So bleiben die erste Schwester fest und ab der zweiten beide Einsaetze
-## moeglich, ohne eine feste Personalanzahl im Code. Neue IDs starten in ihrer Stammrolle.
+## Stammrolle. Individuelle Vorlagen werden zuvor unveraendert verwendet;
+## zusaetzliche IDs starten in ihrer Stammrolle.
 static func _person_neu(id: String, rolle: String, vorlagen: Array) -> Dictionary:
 	var qualifikationen: Array = [rolle]
 	var modell := rolle

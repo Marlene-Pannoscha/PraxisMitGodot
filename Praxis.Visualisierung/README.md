@@ -126,13 +126,95 @@ ein anschließendes Übernehmen im Baumodus übernimmt diese aktiven Werte mit.
 Eine separate `besetzung.json` ist offline nicht erforderlich und wurde entfernt.
 Für den späteren Server-Modus kann sie wieder unter `Konfiguration/` angelegt
 werden. Ohne diese optionale Datei erzeugt der Server-Modus vorerst keine
-Personalfiguren. [personal.json](./Konfiguration/personal.json) bleibt für die
-spätere explizite Serverbesetzung erhalten.
+Personalfiguren. Die gemeinsame [personal.json](../simSharpSimulation/simSharpSimulation/Ressourcen/personal.json)
+liegt jetzt bei den Simulationsressourcen. Personen-IDs, Stammrollen und individuelle
+Qualifikationen werden dort gepflegt. Startrollen und Modellangaben bleiben erhalten.
+Godot liest die Daten über [PersonalKonfigurationBridge.cs](./Anbindung/PersonalKonfigurationBridge.cs)
+und den zentralen C#-Lader; eine zweite Personal-JSON in Godot gibt es nicht.
+
+Im SimSharp-Quellcode liegt die [PersonalDefinition](../simSharpSimulation/simSharpSimulation/Ressourcen/PersonalDefinition.cs)
+zusammen mit dem [PersonalKonfiguration-Lader](../simSharpSimulation/simSharpSimulation/Ressourcen/PersonalKonfiguration.cs)
+unter Ressourcen. Der [PersonalRollenPool](../simSharpSimulation/simSharpSimulation/Prozess/PersonalRollenPool.cs)
+liegt bei den Prozessen. Die bestehenden Projektdateien binden diese Quellen ein
+und kopieren die JSON in die Ausgabe von Kern, Server und Godot. Nach Änderungen
+der JSON neu bauen und die Anwendung neu starten.
+
+Das Personenmodell prueft nur seine fachlichen Eigenschaften. JSON-Parsing und
+Dateizugriff liegen im Konfigurationslader. Eine einzelne Reservierung mit Freigabe
+ist in [PersonalAnforderung.cs](../simSharpSimulation/simSharpSimulation/Prozess/PersonalAnforderung.cs)
+gekapselt; der Rollenpool verwaltet ausschliesslich freie Personen und wartende Aufgaben.
+
+Die Startbesetzung verwendet weiterhin die eingestellten Personenzahlen; zusätzliche
+Vorlagen stellen keine zusätzlichen Personen ein. Im Offline-Modus bekommt jeder
+Simulationstag einen gemeinsamen Rollenpool fuer Rezeption, Schwester und Arzt.
+Jede eingestellte Person hat einen eigenen Laufzeitzustand: frei, unterwegs oder
+beschaeftigt, mit Standort, Ziel und aktueller Aufgabe. Alle individuellen
+Qualifikationen werden beruecksichtigt, unabhaengig von der Personal-ID.
+
+Eine Aufgabe reserviert gleichzeitig eine passende freie Person und einen
+zufaellig gewaehlten freien Arbeitsplatz der benoetigten Rolle. Person und Platz
+bleiben waehrend Weg und Behandlung gebunden. Ohne neue Aufgabe bleibt freies
+Personal am aktuellen Standort. Ein Abbruch waehrend des Weges gibt die Person
+erst nach ihrer Ankunft frei. Nach Feierabend werden keine neuen Behandlungen
+begonnen; laufende Behandlungen werden abgeschlossen.
+
+Die geometrischen Wege werden beim Laden aus dem vorhandenen Layout erzeugt;
+eine manuell gepflegte Wegematrix ist dafuer nicht erforderlich. Der Kern
+berechnet Personalwegezeiten aus Weglaenge und Gehgeschwindigkeit (standardmaessig
+1,2 Meter/Sekunde). Godot zeichnet die Positionen des Kerns. Fuer den gleichen Seed
+sind Vorschau, Tageslauf und Reset reproduzierbar. Die Rollenentscheidung benoetigt
+keinen Server und keine Godot-Referenz im Kern.
+
+Das vorhandene Prognosemodell schaetzt weiterhin mit getrennten Rollenkapazitaeten.
+Es ist eine Naeherung und bildet die gemeinsame Verfuegbarkeit mehrfach
+qualifizierter Personen sowie alle neuen Personalwege noch nicht exakt ab.
+
+Die zentrale Personalvorlagen-Matrix lautet:
+
+| ID | Stammrolle | Erlaubte Rollen |
+|---|---|---|
+| S1 | Schwester | Schwester, Rezeption |
+| S2 | Schwester | Schwester |
+| S3 | Schwester | Schwester, Rezeption |
+| R1 | Rezeption | Rezeption, Schwester |
+| A1 | Arzt | Arzt, Schwester |
+| A2 | Arzt | Arzt |
+
+Das sind Vorlagen, keine automatisch eingestellten sechs Personen. Die Zahlenfelder
+bestimmen die Besetzung. Aufgaben werden unter den aktuell ausfuehrbaren Anfragen
+nach Arzt, Schwester, Rezeption sortiert, danach nach Patientenprioritaet und FIFO.
+Personal mit weniger erlaubten Rollen wird bevorzugt; bei gleicher Anzahl bleibt
+die FIFO-Reihenfolge der freien Personen bestehen. Es gibt keine Unterbrechung einer
+bereits reservierten Aufgabe oder eines begonnenen Weges.
+
+Beim Laden bestehender Offline-Layouts werden die alten Standard-Personal-IDs
+schwester_1/2/3, rezeption_1 und arzt_1/2 in S1/2/3, R1 und A1/2 ueberfuehrt.
+Bekannte Vorlagen erhalten die aktuellen Faehigkeiten aus dem Kern. Eigene IDs
+bleiben bestehen. Passende Startplaetze und die Besetzung werden erhalten;
+eine inzwischen unzulaessige Startrolle faellt auf die Stammrolle zurueck.
+Das Laden schreibt die gespeicherte Layoutdatei nicht zurueck.
+
+Im Personalfenster kann zuerst die Stammrolle einer neuen Person gewählt und
+diese mit „Person hinzufügen“ ergänzt werden. Neue IDs folgen A3/A4, S4/S5 oder
+R2/R3; bereits verwendete und für Vorlagen reservierte IDs werden übersprungen.
+Neue Personen beginnen mit ihrer Stammqualifikation. Weitere Fähigkeiten lassen
+sich je Person über Checkboxen wählen; die Stammqualifikation bleibt verpflichtend.
+Auch vorhandene Personen sind bearbeitbar. „Entfernen“ lässt mindestens eine Person
+je Stammrolle bestehen. Die Zahlenfelder bleiben als alternative Mengeneingabe erhalten.
+
+Alle Eingaben sind zunächst ein lokaler Entwurf. „Übernehmen & neu starten“ prüft
+die Startplätze und übergibt die Personenliste an den Simulationskern. Eine zusätzliche
+Arztperson braucht weiterhin einen freien Arzt-Startplatz. „Standardwerte“ stellt
+den Entwurf auf eine Rezeption, eine Schwester und zwei Ärzte mit Vorlagenfähigkeiten
+zurück. Die Schaltfläche verändert den aktiven Lauf erst nach dem Übernehmen.
+Individuell bearbeitete Fähigkeiten werden im Personenplan gekennzeichnet und bei
+einem späteren Speichern des Layouts mitgespeichert; sie werden beim Laden nicht
+mehr durch die zentrale Vorlage überschrieben. Die zentrale Personal-JSON bleibt unverändert.
 
 Die Anzahl der Arzt- und Schwesternraeume sowie deren Flaechen werden vor dem
 Offline-Lauf an die bestehende SimSharp-Konfiguration uebergeben. Dabei werden
 die Raumkapazitäten gesetzt; die Offline-Personalbesetzung wird zusätzlich
-über die vorhandene Schnittstelle für Personalzahlen angewendet.
+als vollstaendige Personenliste mit den Layout-Arbeitsplaetzen an den Kern uebergeben.
 
 ## Architektur
 

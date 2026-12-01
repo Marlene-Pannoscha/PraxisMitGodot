@@ -168,6 +168,7 @@ func _ist_bewegung(typ: String) -> bool:
 
 func _bewegungsziel(typ: String) -> String:
 	match typ:
+		"geht_zum_rezeptionsplatz": return "Rezeption"
 		"geht_zur_rezeption", "geht_nach_arzt_zur_rezeption": return "RezeptionWarten"
 		"geht_ins_wartezimmer_schwester": return "WartezimmerSchwester"
 		"geht_zur_schwester": return "Schwester"

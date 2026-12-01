@@ -1,5 +1,5 @@
 extends Node3D
-## Sichtbares Personal am Arbeitsplatz; der SimSharp-Kern liefert keine Personalwege.
+## Stabile Personalfigur; Position, Aufgabe und Zustand kommen im Offline-Modus aus SimSharp.
 
 const MODELLE := {
 	"Rezeption": preload("res://Personal/Modelle/Receptionist.glb"),
@@ -27,6 +27,12 @@ const SITZBEINE := {
 }
 var wegpunkte: Array = []
 var weg_index := 0
+var simulationsgesteuert := false
+var personal_unterwegs := false
+var personal_zustand := "Frei"
+var aktuelle_aufgabe := ""
+var steh_hoehe := 0.0
+var sitz_hoehe := 0.0
 const LAUFGESCHWINDIGKEIT := 2.0
 
 func _ready() -> void:
@@ -53,7 +59,7 @@ func _ready() -> void:
 	animation.advance(0.0)
 	# Die Einsatzrolle entscheidet ueber die Sitzpose, das gewaehlte Modell bleibt gleich.
 	# Damit sitzt auch eine manuell an die Rezeption versetzte Schwester am Tisch.
-	if rolle == "Rezeption":
+	if modell in SITZBEINE or rolle == "Rezeption":
 		skelett = figur_modell.find_child("Skeleton3D", true, false) as Skeleton3D
 		if skelett != null:
 			var beinwinkel: Dictionary = SITZBEINE.get(modell if not modell.is_empty() else rolle, {})
@@ -61,29 +67,55 @@ func _ready() -> void:
 				var knochen := skelett.find_bone(knochen_name)
 				if knochen >= 0:
 					bein_grundpose[knochen] = skelett.get_bone_pose_rotation(knochen)
-			_sitzpose_anwenden()
+			if rolle == "Rezeption":
+				_sitzpose_anwenden()
 	if not wegpunkte.is_empty():
-		# Der manuelle Arbeitsplatzwechsel erfolgt beim Neuaufbau der Figur direkt
-		# zum neuen Einsatzplatz. Es gibt dabei keinen Laufweg zwischen den Stationen.
+		# Vor dem ersten Simulationsschritt wird die Figur an ihrem Startplatz aufgestellt.
+		# Spaetere Personalwege werden ausschliesslich vom Kernzustand vorgegeben.
 		# Personal muss auch vor Simulationsstart sichtbar am Arbeitsplatz stehen.
 		# Der erste Wegpunkt liegt ausserhalb der Tuer und wuerde bei pausierter
 		# Simulationsuhr sonst dauerhaft im Flur bleiben.
 		var arbeitsplatz: Array = wegpunkte[-1]
 		position = Vector3(float(arbeitsplatz[0]), 0.06, float(arbeitsplatz[1]))
 		weg_index = wegpunkte.size()
+	steh_hoehe = figur_modell.position.y
+	sitz_hoehe = steh_hoehe
 	if not bein_grundpose.is_empty():
+		_sitzpose_anwenden()
 		# Sitzflaeche bei 0,525 m: die Huefte sitzt knapp darueber, unabhaengig
 		# von der importierten Modellskalierung. Keine Verschiebung des Arbeitsplatzes.
 		var huefte := int(bein_grundpose.keys()[0])
 		var punkt := skelett.to_global(skelett.get_bone_global_pose(huefte).origin)
-		figur_modell.position.y += 0.56 - punkt.y
+		sitz_hoehe = steh_hoehe + 0.56 - punkt.y
+		for knochen in bein_grundpose:
+			skelett.set_bone_pose_rotation(knochen, bein_grundpose[knochen])
+	figur_modell.position.y = sitz_hoehe if rolle == "Rezeption" else steh_hoehe
+
+func simulationszustand_anwenden(zustand: Dictionary, platzwinkel: float) -> void:
+	simulationsgesteuert = true
+	personal_zustand = String(zustand["zustand"])
+	personal_unterwegs = personal_zustand == "Unterwegs"
+	aktuelle_aufgabe = String(zustand["aufgabe"])
+	rolle = String(zustand["rolle"])
+	arbeitsplatz_id = String(zustand["standortId"])
+	var punkt: Vector2 = zustand["position"]
+	var ziel := Vector3(punkt.x, 0.06, punkt.y)
+	var richtung := ziel - position
+	if personal_unterwegs and richtung.length_squared() > 0.00001:
+		rotation.y = atan2(richtung.x, richtung.z)
+	elif not personal_unterwegs:
+		rotation.y = platzwinkel
+	position = ziel
+	figur_modell.position.y = sitz_hoehe if rolle == "Rezeption" and not personal_unterwegs else steh_hoehe
 
 ## Aktualisiert die Darstellung. Hier werden weder Qualifikationen noch Rollen ausgewaehlt.
 ## Die Wegpunktbewegung ist eine Darstellungsfunktion, keine automatische Einsatzplanung.
 func aktualisieren(delta: float) -> void:
 	animation.advance(delta)
-	if rolle == "Rezeption":
+	if rolle == "Rezeption" and not personal_unterwegs:
 		_sitzpose_anwenden()
+	if simulationsgesteuert:
+		return
 	if weg_index >= wegpunkte.size() or delta <= 0.0:
 		return
 	var ziel_daten: Array = wegpunkte[weg_index]

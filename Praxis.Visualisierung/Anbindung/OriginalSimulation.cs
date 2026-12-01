@@ -6,7 +6,7 @@ using simSharpSimulation;
 namespace Praxis.Visualisierung.Anbindung;
 
 /// <summary>
-/// Einziger Zugriff auf die internen Einstiegspunkte des unveränderten Kerns.
+/// Einziger Zugriff auf die internen Einstiegspunkte des SimSharp-Kerns.
 /// Keine Kopie von Patientenablauf, Ressourcenplanung oder Verteilungen.
 /// Reflection ist nötig, weil PatientenProzess und KonfigurationJsonExport internal sind.
 /// </summary>
@@ -17,7 +17,8 @@ public static class OriginalSimulation
 
     // LadeAlle liest die Simulations-JSONs, unter anderem patienten-konfiguration.json
     // fuer Ankunftsabstaende und rezeption-konfiguration.json fuer die Rezeptionskapazitaet.
-    // Die Godot-Dateien unter Konfiguration/ werden separat durch KonfigurationLader.gd gelesen.
+    // Personalvorlagen gehoeren ebenfalls zu den Simulationsressourcen.
+    // Godot erhaelt sie ueber PersonalKonfigurationBridge und denselben Kernlader.
     public static void KonfigurationLaden() => Aufrufen(
         Typ("KonfigurationJsonExport").GetMethod("LadeAlle", BindingFlags.Public | BindingFlags.Static)
         ?? throw new MissingMethodException("Der Originalkern enthält LadeAlle nicht."), null, null);
@@ -76,19 +77,20 @@ public static class OriginalSimulation
         return daten;
     }
 
-    public static OriginalLauf Vorbereiten(Action<SimulationLiveEvent> veroeffentlichen)
+    public static OriginalLauf Vorbereiten(Action<SimulationLiveEvent> veroeffentlichen, PersonalEinsatzplan? einsatzplan = null)
     {
         var daten = new SimulationsDaten();
         // LogEvent im Kern veroeffentlicht LiveEventOccurred, z.B. "betritt_klinik".
         // Im Offline-Lauf empfaengt OfflineSimulationBridge.EreignisEmpfangen diese Meldungen.
         daten.LiveEventOccurred += veroeffentlichen;
-        object prozess = Prozess(daten);
+        object prozess = Prozess(daten, einsatzplan);
         OriginalLauf? lauf = null;
         // Der Originalkern richtet selbst Generator, Prozesse, Räume und Personal ein.
         // Nur das Fortschalten seiner SimSharp-Uhr übernimmt die Darstellung.
         Func<Simulation, TimeSpan, Task> initialisieren = (env, dauer) =>
         {
-            lauf = new OriginalLauf(env, dauer, daten);
+            var pool = prozess.GetType().GetProperty("Personalpool")?.GetValue(prozess) as PersonalRollenPool;
+            lauf = new OriginalLauf(env, dauer, daten, pool);
             return Task.CompletedTask;
         };
         var methode = prozess.GetType().GetMethod("FuehreAusAsync", BindingFlags.NonPublic | BindingFlags.Instance)
@@ -97,8 +99,9 @@ public static class OriginalSimulation
         return lauf ?? throw new InvalidOperationException("Der Originalkern hat keine SimSharp-Umgebung bereitgestellt.");
     }
 
-    private static object Prozess(SimulationsDaten daten) =>
-        Activator.CreateInstance(Typ("PatientenProzess"), Seed, daten)
+    private static object Prozess(SimulationsDaten daten, PersonalEinsatzplan? einsatzplan = null) =>
+        Activator.CreateInstance(Typ("PatientenProzess"), einsatzplan is null
+            ? new object[] { Seed, daten } : new object[] { Seed, daten, einsatzplan })
         ?? throw new InvalidOperationException("Der Originalprozess konnte nicht erzeugt werden.");
 
     private static object? Aufrufen(MethodInfo methode, object? ziel, object[]? argumente)
@@ -112,11 +115,12 @@ public static class OriginalSimulation
     }
 }
 
-public sealed class OriginalLauf(Simulation umgebung, TimeSpan dauer, SimulationsDaten daten)
+public sealed class OriginalLauf(Simulation umgebung, TimeSpan dauer, SimulationsDaten daten, PersonalRollenPool? personalpool = null)
 {
     public Simulation Umgebung { get; } = umgebung;
     public TimeSpan MaximaleDauer { get; } = dauer;
     public SimulationsDaten Daten { get; } = daten;
+    public PersonalRollenPool? Personalpool { get; } = personalpool;
 
     public void BisMinute(double minute)
     {

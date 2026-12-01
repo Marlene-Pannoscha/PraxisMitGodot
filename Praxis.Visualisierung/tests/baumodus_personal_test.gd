@@ -39,7 +39,7 @@ func szene_laden():
 
 func testen() -> void:
 	var hashes := {}
-	for pfad in ["res://praxis-layout.json", "res://Konfiguration/personal.json",
+	for pfad in ["res://praxis-layout.json", ProjectSettings.globalize_path("res://../simSharpSimulation/simSharpSimulation/Ressourcen/personal.json"),
 		"res://../simSharpSimulation/simSharpSimulation/Ressourcen/schwester-konfiguration.json",
 		"res://../simSharpSimulation/simSharpSimulation/Ressourcen/arzt-konfiguration.json"]:
 		hashes[pfad] = FileAccess.get_sha256(pfad)

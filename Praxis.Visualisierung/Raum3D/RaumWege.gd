@@ -236,6 +236,10 @@ func _raumweg_zum_flur(punkt: Vector2, raum_id: String, besucht: Dictionary) -> 
 		weg.append_array(fortsetzung)
 	return weg
 
+## Geometrische Layoutdaten fuer die unabhaengige Personalwegezeit im Simulationskern.
+func wegpunkte(start: Vector2, ziel: Vector2) -> Array[Vector2]:
+	return _wegpunkte(start, ziel)
+
 func _wegpunkte(start: Vector2, ziel: Vector2) -> Array[Vector2]:
 	if _raum(start) == _raum(ziel):
 		var raum_id := _raum(start)

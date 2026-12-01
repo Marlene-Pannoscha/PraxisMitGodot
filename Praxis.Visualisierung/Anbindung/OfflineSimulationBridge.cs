@@ -24,6 +24,7 @@ public partial class OfflineSimulationBridge : Node
     private string status = "Offline: nicht geladen";
     private int[]? layoutAnzahlen;
     private double[]? layoutFlaechen;
+    private PersonalEinsatzplan? personalEinsatzplan;
 
     public void LayoutKonfigurationSetzen(int aerzte, int schwestern, int rezeptionen,
         double arztFlaeche, double schwesterFlaeche, double wartezimmerFlaeche)
@@ -38,6 +39,7 @@ public partial class OfflineSimulationBridge : Node
         {
             // Simulationswerte beim Laden einlesen. Nach Aenderungen an den Quell-JSONs
             // neu bauen (JSONs werden ins Ausgabeverzeichnis kopiert) und die Anwendung neu starten.
+            personalEinsatzplan = null;
             OriginalSimulation.KonfigurationLaden();
             if (layoutAnzahlen is not null && layoutFlaechen is not null)
                 OriginalSimulation.LayoutKonfigurationAnwenden(layoutAnzahlen[0], layoutAnzahlen[1], layoutAnzahlen[2],
@@ -63,16 +65,16 @@ public partial class OfflineSimulationBridge : Node
     private void NeuesModell()
     {
         // Auch Reset verwendet die bereits geladenen Konfigurationswerte; kein erneutes JSON-Laden.
-        ModellUebernehmen(OriginalSimulation.Vorbereiten(EreignisEmpfangen));
+        ModellUebernehmen(OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan));
     }
 
     private void DarstellungsplanVorbereiten()
     {
         // Erst beide Laeufe erfolgreich vorbereiten, dann den bisherigen Lauf ersetzen.
         var vorschauEreignisse = new List<SimulationLiveEvent>();
-        var vorschau = OriginalSimulation.Vorbereiten(vorschauEreignisse.Add);
+        var vorschau = OriginalSimulation.Vorbereiten(vorschauEreignisse.Add, personalEinsatzplan);
         vorschau.Umgebung.Run(vorschau.MaximaleDauer);
-        var neuesModell = OriginalSimulation.Vorbereiten(EreignisEmpfangen);
+        var neuesModell = OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan);
         plan = vorschauEreignisse.ToArray();
         ModellUebernehmen(neuesModell);
     }
@@ -104,6 +106,9 @@ public partial class OfflineSimulationBridge : Node
             ["patientId"] = ev.PatientId,
             ["arztId"] = arztId,
             ["schwesterId"] = schwesterId,
+            ["personalId"] = ev.PersonalId ?? "",
+            ["personalRolle"] = ev.PersonalRolle ?? "",
+            ["arbeitsplatzId"] = ev.ArbeitsplatzId ?? "",
             ["bewegungsdauerMinuten"] = Bewegungsdauer(index, ev)
         };
         ereignisse.Add(daten);
@@ -171,6 +176,57 @@ public partial class OfflineSimulationBridge : Node
 
     public GDictionary PersonalStandardwerteLesen() => standardPersonalzahlen.Duplicate();
 
+    // Vollstaendige Eingabe: Die Liste enthaelt nur tatsaechlich eingestellte Personen.
+    public string PersonalEinsatzplanAnwenden(GArray eingestellte, GArray arbeitsplaetze, GArray startplaetze, GArray wege)
+    {
+        if (modell is null) return "Die Offline-Simulation ist nicht geladen.";
+        var bisher = OriginalSimulation.PersonalzahlenLesen();
+        var alterPlan = personalEinsatzplan;
+        try
+        {
+            var personen = eingestellte.Select(p => new PersonalDefinition(p["id"].AsString(),
+                p["stammrolle"].AsString(), p["qualifikationen"].AsGodotArray().Select(r => r.AsString()))).ToArray();
+            var plaetze = arbeitsplaetze.Select(p => new PersonalArbeitsplatz(p["id"].AsString(),
+                p["qualifikation"].AsString(), p["raum_id"].AsString(),
+                p["position"].AsGodotArray()[0].AsDouble(), p["position"].AsGodotArray()[1].AsDouble())).ToArray();
+            var starts = startplaetze.ToDictionary(p => p["personal_id"].AsString(), p => p["arbeitsplatz_id"].AsString());
+            var laufwege = wege.Select(w => new PersonalWeg(w["von"].AsString(), w["nach"].AsString(),
+                w["punkte"].AsGodotArray().Select(p => new PersonalWegpunkt(p.AsVector2().X, p.AsVector2().Y)).ToArray())).ToArray();
+            var neu = new PersonalEinsatzplan(personen, plaetze, starts, laufwege);
+            foreach (string rolle in new[] { "Rezeption", "Schwester", "Arzt" })
+                if (!personen.Any(p => p.Qualifikationen.Contains(rolle)) || !plaetze.Any(p => p.Rolle == rolle))
+                    throw new ArgumentException("Personal oder Arbeitsplatz fuer " + rolle + " fehlt.");
+            var zahlen = new[] { "Rezeption", "Schwester", "Arzt" }.ToDictionary(r => r, r => personen.Count(p => p.Stammrolle == r));
+            OriginalSimulation.PersonalzahlenSetzen(zahlen);
+            personalEinsatzplan = neu;
+            DarstellungsplanVorbereiten();
+            foreach (var (rolle, anzahl) in zahlen) personalzahlen[rolle] = anzahl;
+            return "";
+        }
+        catch (Exception ex)
+        {
+            personalEinsatzplan = alterPlan;
+            OriginalSimulation.PersonalzahlenSetzen(bisher);
+            return "Personaleinsatz konnte nicht vorbereitet werden: " + ex.Message;
+        }
+    }
+
+    public GArray PersonalZustaendeLesen()
+    {
+        var ergebnis = new GArray();
+        if (modell?.Personalpool is not { } pool) return ergebnis;
+        foreach (var p in pool.ZustaendeLesen(uhr.Minute))
+            ergebnis.Add(new GDictionary
+            {
+                ["id"] = p.Id, ["rolle"] = p.Rolle, ["zustand"] = p.Zustand.ToString(),
+                ["standortId"] = p.StandortId, ["zielId"] = p.ZielId ?? "",
+                ["patientId"] = p.PatientId ?? 0, ["aufgabe"] = p.Aufgabe ?? "",
+                ["position"] = new Vector2((float)p.X, (float)p.Z),
+                ["abfahrt"] = p.AbfahrtMinute, ["ankunft"] = p.AnkunftMinute
+            });
+        return ergebnis;
+    }
+
     // Der Aufrufer prueft vorher die Godot-Arbeitsplaetze. Diese Methode prueft die Kernwerte
     // erneut und baut einen neuen Vorlauf auf. Sie schreibt keine JSON-Datei.
     public string PersonalzahlenAnwenden(GDictionary eingabe)
@@ -187,6 +243,8 @@ public partial class OfflineSimulationBridge : Node
             zahlen[rolle] = (int)wert.AsInt64();
         }
         var bisher = OriginalSimulation.PersonalzahlenLesen();
+        if (personalEinsatzplan is not null)
+            return "Bitte die vollstaendige Personenliste mit den Arbeitsplaetzen uebernehmen.";
         try
         {
             OriginalSimulation.PersonalzahlenSetzen(zahlen);
