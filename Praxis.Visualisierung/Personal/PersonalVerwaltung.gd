@@ -265,30 +265,44 @@ static func zuordnungen_aus_plan(plaetze: Array) -> Dictionary:
 		ergebnis[String(platz["personal_id"])] = String(platz["arbeitsplatz_id"])
 	return ergebnis
 
-## JSON liest Zahlen als float; nur ganze positive Werte in Kern-Anzahlen umwandeln.
 static func konfiguration_planen(konfiguration: Dictionary, arbeitsplaetze: Array) -> Dictionary:
-	var zahlen := {}
-	if not konfiguration.get("anzahlen") is Dictionary or not konfiguration.get("zuordnungen") is Dictionary:
-		return {"fehler": "Offline-Personal braucht Anzahlen und Arbeitsplatzzuordnungen.", "plaetze": []}
-	for rolle in konfiguration["anzahlen"]:
-		var wert = konfiguration["anzahlen"][rolle]
-		if typeof(wert) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(wert)) or float(wert) != floor(float(wert)) or float(wert) < 1 or float(wert) > 2147483647:
-			return {"fehler": "Ungueltige gespeicherte Personalzahl: " + str(rolle), "plaetze": []}
-		zahlen[rolle] = int(wert)
-	var plan: Dictionary
+	var zuordnungen = konfiguration.get("zuordnungen")
+	if not zuordnungen is Dictionary:
+		return {"fehler": "Offline-Personal braucht Arbeitsplatzzuordnungen.", "plaetze": []}
 	if konfiguration.has("personen"):
-		# Neue Layouts enthalten die Personen selbst, damit ein manueller Einsatz
-		# nach dem Laden erhalten bleibt. Die mitgespeicherten Summen muessen dazu passen.
 		if not konfiguration["personen"] is Array:
 			return {"fehler": "Ungueltige gespeicherte Personenliste.", "plaetze": []}
-		plan = personen_planen(konfiguration["personen"], arbeitsplaetze, konfiguration["zuordnungen"])
-		if String(plan["fehler"]).is_empty() and plan["anzahlen"] != zahlen:
-			return {"fehler": "Gespeicherte Personalzahlen passen nicht zu den Einsatzrollen.", "plaetze": []}
-	else:
-		# Aeltere Layouts enthalten nur Zahlen und Zuordnungen und bleiben weiter lesbar.
-		plan = planen(zahlen, arbeitsplaetze, konfiguration["zuordnungen"])
-	plan["anzahlen"] = zahlen
+		var plan := personen_planen(konfiguration["personen"], arbeitsplaetze, zuordnungen)
+		return _pruefe_alte_summen(konfiguration, plan)
+
+	var summen := _gespeicherte_anzahlen(konfiguration.get("anzahlen"))
+	if not String(summen["fehler"]).is_empty():
+		return {"fehler": summen["fehler"], "plaetze": []}
+	var plan := planen(summen["anzahlen"], arbeitsplaetze, zuordnungen)
+	plan["anzahlen"] = summen["anzahlen"]
 	return plan
+
+static func _pruefe_alte_summen(konfiguration: Dictionary, plan: Dictionary) -> Dictionary:
+	if not konfiguration.has("anzahlen") or not String(plan["fehler"]).is_empty():
+		return plan
+	var summen := _gespeicherte_anzahlen(konfiguration["anzahlen"])
+	if not String(summen["fehler"]).is_empty():
+		return {"fehler": summen["fehler"], "plaetze": []}
+	if summen["anzahlen"] != plan["anzahlen"]:
+		return {"fehler": "Gespeicherte Personalzahlen passen nicht zu den Einsatzrollen.", "plaetze": []}
+	return plan
+
+## Das alte Format speichert nur Zahlen. JSON liest diese als float.
+static func _gespeicherte_anzahlen(eingabe: Variant) -> Dictionary:
+	if not eingabe is Dictionary:
+		return {"fehler": "Offline-Personal ohne Personenliste braucht Personalzahlen."}
+	var zahlen := {}
+	for rolle in eingabe:
+		var wert = eingabe[rolle]
+		if typeof(wert) not in [TYPE_INT, TYPE_FLOAT] or not is_finite(float(wert)) or float(wert) != floor(float(wert)) or float(wert) < 1 or float(wert) > 2147483647:
+			return {"fehler": "Ungueltige gespeicherte Personalzahl: " + str(rolle)}
+		zahlen[rolle] = int(wert)
+	return {"fehler": "", "anzahlen": zahlen}
 
 ## Ein neuer Arzt-/Schwesternraum erhaelt genau eine weitere Person in diesem Raum.
 ## Bestehende Besetzungen bleiben erhalten. Entfernte Raeume nehmen ihre Personen mit.
@@ -346,7 +360,7 @@ static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plae
 		# Nur ein Entwurf: Vorschau und Abbrechen veraendern den aktiven Lauf nicht.
 		# Main.gd speichert dies erst beim Uebernehmen unter offline_personal in praxis-layout.json.
 		# Beim Neustart setzt die Offline-Anbindung die Zahlen ueber die vorhandene SimSharp-Schnittstelle.
-		plan["konfiguration"] = {"anzahlen": plan["anzahlen"], "personen": personen_aus_plan(plan["plaetze"]),
+		plan["konfiguration"] = {"personen": personen_aus_plan(plan["plaetze"]),
 			"zuordnungen": zuordnungen_aus_plan(plan["plaetze"])}
 	return plan
 

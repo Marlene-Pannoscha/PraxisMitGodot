@@ -115,9 +115,11 @@ allein ändern die Personalzahl nicht. Bei zu wenigen Arbeitsplätzen wird die
 Übernahme mit einer Meldung abgewiesen. Die Rezeption wird nicht automatisch
 aufgestockt.
 
-Die Offline-Anzahlen und expliziten Arbeitsplatzzuordnungen werden gemeinsam
-mit dem Layout unter `offline_personal` gespeichert und beim nächsten Start an
-den echten SimSharp-Kern übergeben. Personalfiguren und Patientenwege verwenden
+Die aktive Offline-Besetzung steht unter `offline_personal` im Layout. Der
+Baumodus speichert die Personen mit ihren Einsatzrollen und die Zuordnungen
+von Personen-IDs zu Arbeitsplatz-IDs. Beim Start ermittelt Godot daraus die
+Einsatzanzahlen für SimSharp. Ältere Formate mit Anzahlen bleiben lesbar.
+Personalfiguren und Patientenwege verwenden
 dieselbe Zuordnung. Vorschau und Abbrechen ändern die aktive Besetzung nicht.
 „Layout zurücksetzen“ stellt auch die ursprünglichen Personalwerte wieder her.
 Das Personalfenster kann die Zahlen weiterhin für den laufenden Prozess ändern;
