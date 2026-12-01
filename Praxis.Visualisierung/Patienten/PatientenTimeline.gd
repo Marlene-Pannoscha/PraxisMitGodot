@@ -5,8 +5,8 @@ const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
 const RAUM_WEGE: GDScript = preload("res://Raum3D/RaumWege.gd")
 var raum_wege = RAUM_WEGE.new()
 # Vector2 steht fuer die X-/Z-Ebene der Praxis in Metern.
-var STATIONEN: Dictionary = KONFIGURATION.stationen()
-var wartepositionen: Array[Vector2] = KONFIGURATION.wartepositionen()
+var stationen: Dictionary = {}
+var wartepositionen: Array[Vector2] = []
 var arbeitsplaetze: Dictionary = {}
 var arbeitsplaetze_nach_rolle: Dictionary = {"Arzt": [], "Schwester": [], "Rezeption": []}
 var personal_arbeitsplaetze: Dictionary = {}
@@ -14,12 +14,13 @@ var patienten: Dictionary = {}
 var belegung: Dictionary = {}
 var aktive_plaetze: Dictionary = {}
 
-func _init() -> void:
-	konfigurieren(KONFIGURATION.layout())
+func _init(layout: Variant = null) -> void:
+	konfigurieren(KONFIGURATION.layout() if layout == null else layout)
 
 func konfigurieren(layout: Dictionary) -> void:
 	personal_arbeitsplaetze.clear()
 	raum_wege.konfigurieren(layout)
+	stationen = KONFIGURATION.stationen(layout)
 	wartepositionen.clear()
 	for warteplatz in layout.get("warteplaetze", []):
 		wartepositionen.append(KONFIGURATION.punkt2(warteplatz["position"]))
@@ -66,59 +67,13 @@ func laden(plan: Array) -> void:
 	patienten.clear()
 	belegung.clear()
 	aktive_plaetze.clear()
-	# Die Eingabe kommt bereits in der exakten Ausführungsreihenfolge des Kerns.
-	for ev in plan:
-		var id := str(int(ev["patientId"]))
-		if int(id) <= 0:
-			continue # Globale Prognosemeldungen sind keine Personen.
-		var typ := String(ev["eventTyp"])
-		var zeit := float(ev["zeit"])
-		if not patienten.has(id):
-			patienten[id] = []
-		var timeline: Array = patienten[id]
-		if typ == "betritt_klinik":
-			timeline.append(_eintrag(zeit, "Eingang", STATIONEN["Eingang"], typ, false, false))
-			continue
-		if timeline.is_empty():
-			continue # Vor Öffnung wartende/außerhalb abgewiesene Personen bleiben draußen.
-		var vorher: Dictionary = timeline[-1]
-		if typ == "verlaesst_klinik":
-			_freigeben(id)
-			timeline.append(_eintrag(zeit, "Ausgang", STATIONEN["Ausgang"], typ, false, true))
-		elif _ist_bewegung(typ):
-			_freigeben(id)
-			timeline.append(_eintrag(zeit, vorher["station"], vorher["punkt"], typ, true, false))
-			# Der Server liefert die echte Dauer des gerade gestarteten SimSharp-Timeouts.
-			# Damit beginnt die Bewegung live, ohne ein künftiges Ereignis vorwegzunehmen.
-			var dauer := float(ev.get("bewegungsdauerMinuten", 0.0))
-			var ziel := _bewegungsziel(typ)
-			if dauer > 0.0 and not ziel.is_empty():
-				var zielpunkt: Vector2 = STATIONEN[ziel] if ziel == "Ausgang" else _platz(id, ziel, ev)
-				timeline.append(_eintrag(zeit + dauer, ziel, zielpunkt, typ + "_ziel", false, ziel == "Ausgang"))
-		else:
-			var station := _ankunft(typ)
-			if station.is_empty() or (station == vorher["station"] and not vorher["bewegung"] and typ != "startet_schwester_prozess"):
-				continue # Prognose-/Terminmeldungen ändern keine räumliche Position.
-			_freigeben(id)
-			var punkt := _platz(id, station, ev)
-			timeline.append(_eintrag(zeit, station, punkt, typ, false, false))
+	for ereignis in plan:
+		_verarbeite_ereignis(ereignis, false)
 
-	# Mehrere räumliche Meldungen desselben Zeitpunkts ergeben die letzte Position.
-	# Die vollständige Ereignisfolge bleibt im C#-Controller erhalten.
-	for id in patienten:
-		var kompakt: Array = []
-		for ev in patienten[id]:
-			if not kompakt.is_empty() and ev["zeit"] == kompakt[-1]["zeit"]:
-				kompakt[-1] = ev
-			else:
-				kompakt.append(ev)
-		patienten[id] = kompakt
+func ereignis_hinzufuegen(ereignis: Dictionary) -> void:
+	_verarbeite_ereignis(ereignis, true)
 
-## Ergänzt genau ein bereits vom Kern erzeugtes Ereignis, ohne alle bisherigen
-## Ereignisse erneut auszuwerten. Die fachliche Reihenfolge bleibt unverändert.
-func ereignis_hinzufuegen(ev: Dictionary) -> void:
-	# Main.gd reicht hier ausschliesslich bereits erzeugte Simulationsereignisse weiter.
-	# Ankunftsabstaende werden im C#-PatientenGenerator aus patienten-konfiguration.json bestimmt.
+func _verarbeite_ereignis(ev: Dictionary, live: bool) -> void:
 	var id := str(int(ev["patientId"]))
 	if int(id) <= 0:
 		return
@@ -129,32 +84,38 @@ func ereignis_hinzufuegen(ev: Dictionary) -> void:
 	var patienten_timeline: Array = patienten[id]
 	if typ == "betritt_klinik":
 		# Ab diesem Ereignis kann Main.gd die Figur am Eingang sichtbar machen.
-		_anhaengen(patienten_timeline, _eintrag(zeit, "Eingang", STATIONEN["Eingang"], typ, false, false))
+		_anhaengen(patienten_timeline, live, _eintrag(zeit, "Eingang", stationen["Eingang"], typ, false, false))
 		return
 	if patienten_timeline.is_empty():
 		return
 	var vorher: Dictionary = patienten_timeline[-1]
 	if typ == "verlaesst_klinik":
 		_freigeben(id)
-		_anhaengen(patienten_timeline, _eintrag(zeit, "Ausgang", STATIONEN["Ausgang"], typ, false, true))
+		_anhaengen(patienten_timeline, live, _eintrag(zeit, "Ausgang", stationen["Ausgang"], typ, false, true))
 	elif _ist_bewegung(typ):
 		_freigeben(id)
-		_anhaengen(patienten_timeline, _eintrag(zeit, vorher["station"], vorher["punkt"], typ, true, false))
+		_anhaengen(patienten_timeline, live, _eintrag(zeit, vorher["station"], vorher["punkt"], typ, true, false))
 		var dauer := float(ev.get("bewegungsdauerMinuten", 0.0))
 		var ziel := _bewegungsziel(typ)
 		if dauer > 0.0 and not ziel.is_empty():
-			var zielpunkt: Vector2 = STATIONEN[ziel] if ziel == "Ausgang" else _platz(id, ziel, ev)
-			_anhaengen(patienten_timeline, _eintrag(zeit + dauer, ziel, zielpunkt, typ + "_ziel", false, ziel == "Ausgang"))
+			var zielpunkt: Vector2 = stationen[ziel] if ziel == "Ausgang" else _platz(id, ziel, ev)
+			_anhaengen(patienten_timeline, live, _eintrag(zeit + dauer, ziel, zielpunkt, typ + "_ziel", false, ziel == "Ausgang"))
 	else:
 		var station := _ankunft(typ)
 		if station.is_empty() or (station == vorher["station"] and not vorher["bewegung"] and typ != "startet_schwester_prozess"):
 			return
 		_freigeben(id)
 		var punkt := _platz(id, station, ev)
-		_anhaengen(patienten_timeline, _eintrag(zeit, station, punkt, typ, false, false))
+		_anhaengen(patienten_timeline, live, _eintrag(zeit, station, punkt, typ, false, false))
 
-func _anhaengen(patienten_timeline: Array, eintrag: Dictionary) -> void:
-	if not patienten_timeline.is_empty() and is_equal_approx(float(patienten_timeline[-1]["zeit"]), float(eintrag["zeit"])):
+func _anhaengen(patienten_timeline: Array, live: bool, eintrag: Dictionary) -> void:
+	if patienten_timeline.is_empty():
+		patienten_timeline.append(eintrag)
+		return
+	var vorher := float(patienten_timeline[-1]["zeit"])
+	var zeit := float(eintrag["zeit"])
+	# Live toleriert Rundungsdifferenzen aus der Taktung. Der Import bleibt exakt.
+	if is_equal_approx(vorher, zeit) if live else vorher == zeit:
 		patienten_timeline[-1] = eintrag
 	else:
 		patienten_timeline.append(eintrag)
@@ -210,16 +171,16 @@ func _platz(id: String, station: String, ev: Dictionary) -> Vector2:
 		var arzt_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Arzt", index + 1)
 		if not arzt_platz.is_empty():
 			return KONFIGURATION.punkt2(arzt_platz.get("patienten_position", arzt_platz["position"]))
-		return STATIONEN[station]
+		return stationen[station]
 	if station == "Schwester":
 		var index := maxi(0, int(ev.get("schwesterId", 1)) - 1)
 		var schwester_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Schwester", index + 1)
 		if not schwester_platz.is_empty():
 			return KONFIGURATION.punkt2(schwester_platz.get("patienten_position", schwester_platz["position"]))
-		return STATIONEN[station]
+		return stationen[station]
 	if station == "Rezeption":
 		var rezeption_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Rezeption", nummer + 1)
-		return KONFIGURATION.punkt2(rezeption_platz.get("patienten_position", rezeption_platz["position"])) if not rezeption_platz.is_empty() else STATIONEN[station] + Vector2(nummer * 0.7, 0)
+		return KONFIGURATION.punkt2(rezeption_platz.get("patienten_position", rezeption_platz["position"])) if not rezeption_platz.is_empty() else stationen[station] + Vector2(nummer * 0.7, 0)
 	if gruppe == "Wartezimmer":
 		# Die ersten sieben Plaetze liegen genau auf den sichtbaren Stuehlen.
 		if nummer < wartepositionen.size():
@@ -227,8 +188,8 @@ func _platz(id: String, station: String, ev: Dictionary) -> Vector2:
 		# Weitere Patienten warten stehend am freien Rand des Wartezimmers.
 		return Vector2(-9.0 + ((nummer - 7) % 8) * 0.68, -1.6 - ((nummer - 7) / 8) * 0.6)
 	if station == "ArztWarten":
-		return STATIONEN[station] + Vector2((nummer % 4) * 0.6 - 0.9, -(nummer / 4) * 0.6)
-	return STATIONEN[station] + Vector2((nummer % 3) * 0.65, (nummer / 3) * 0.6)
+		return stationen[station] + Vector2((nummer % 4) * 0.6 - 0.9, -(nummer / 4) * 0.6)
+	return stationen[station] + Vector2((nummer % 3) * 0.65, (nummer / 3) * 0.6)
 
 func zustand(id: String, minute: float) -> Dictionary:
 	var timeline: Array = patienten.get(id, [])

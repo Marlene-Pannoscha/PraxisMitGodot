@@ -1,14 +1,21 @@
 extends RefCounted
-## Bestehende Raumgrenzen und Wege, unveraendert ausgelagert.
+## Bildet Wege aus den Raumgrenzen und Tuerverbindungen des aktiven Layouts.
 
 var dynamische_raeume: Array = []
 var dynamische_tueren: Dictionary = {}
+var _raeume_nach_id: Dictionary = {}
+var _polygone: Dictionary = {}
 
 func konfigurieren(daten: Dictionary) -> void:
 	dynamische_raeume.clear()
 	dynamische_tueren.clear()
+	_raeume_nach_id.clear()
+	_polygone.clear()
 	for raum in daten.get("raeume", []):
 		dynamische_raeume.append(raum)
+		var id := String(raum["id"])
+		_raeume_nach_id[id] = raum
+		_polygone[id] = _polygon(raum)
 	for tuer in daten.get("tueren", []):
 		dynamische_tueren[String(tuer.get("id", ""))] = tuer
 
@@ -100,7 +107,7 @@ func _raum(punkt: Vector2) -> String:
 	# stabil, wenn ein noch nicht gespeicherter Entwurf kurz alte Flaechen beruehrt.
 	for index in range(dynamische_raeume.size() - 1, -1, -1):
 		var raum: Dictionary = dynamische_raeume[index]
-		if Geometry2D.is_point_in_polygon(punkt, _polygon(raum)):
+		if Geometry2D.is_point_in_polygon(punkt, _polygone[raum["id"]]):
 			return String(raum["id"])
 	if punkt.y > 7.0:
 		return "Draussen"
@@ -130,7 +137,7 @@ func _zum_flur(punkt: Vector2) -> Array[Vector2]:
 	var dynamischer_weg := _raumweg_zum_flur(punkt, raum_id, {})
 	if not dynamischer_weg.is_empty():
 		return dynamischer_weg
-	match _raum(punkt):
+	match raum_id:
 		"Wartezimmer":
 			if punkt.y < -2.6:
 				var seite := -9.35 if punkt.x < -6.65 else -3.85
@@ -147,10 +154,7 @@ func _zum_flur(punkt: Vector2) -> Array[Vector2]:
 	return [punkt]
 
 func _raum_daten(raum_id: String) -> Dictionary:
-	for raum in dynamische_raeume:
-		if String(raum["id"]) == raum_id:
-			return raum
-	return {}
+	return _raeume_nach_id.get(raum_id, {})
 
 func _anderer_raum(tuer: Dictionary, raum_id: String) -> String:
 	for verbunden in tuer.get("verbindung", []):
@@ -169,7 +173,7 @@ func _tuer_innenpunkt(tuer: Dictionary, raum_id: String) -> Vector2:
 	var raum := _raum_daten(raum_id)
 	if raum.is_empty():
 		return tuerpunkt
-	var polygon := _polygon(raum)
+	var polygon: PackedVector2Array = _polygone[raum["id"]]
 	for richtung in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		var kandidat: Vector2 = tuerpunkt + richtung * 0.65
 		if Geometry2D.is_point_in_polygon(kandidat, polygon):
@@ -227,7 +231,7 @@ func _raumweg_zum_flur(punkt: Vector2, raum_id: String, besucht: Dictionary) -> 
 		innen_richtung = -innen_richtung
 	var innen := tuerpunkt + innen_richtung * 0.65
 	var nachbar_punkt := tuerpunkt - innen_richtung * 0.65
-	var weg := _innenweg(punkt, innen, _polygon(raum))
+	var weg := _innenweg(punkt, innen, _polygone[raum["id"]])
 	weg.append(tuerpunkt)
 	weg.append(nachbar_punkt)
 	var fortsetzung := _raumweg_zum_flur(nachbar_punkt, bester_nachbar, naechste_besucht)
@@ -241,7 +245,7 @@ func _wegpunkte(start: Vector2, ziel: Vector2) -> Array[Vector2]:
 		var raum_id := _raum(start)
 		for raum in dynamische_raeume:
 			if String(raum["id"]) == raum_id:
-				return _innenweg(start, ziel, _polygon(raum))
+				return _innenweg(start, ziel, _polygone[raum["id"]])
 		if _raum(start) == "Rezeption" and (start.y > 2.4) != (ziel.y > 2.4):
 			return [start, Vector2(-8.9, start.y), Vector2(-8.9, ziel.y), ziel]
 		return [start, ziel]
@@ -257,7 +261,7 @@ func _wegpunkte(start: Vector2, ziel: Vector2) -> Array[Vector2]:
 		var empfang_id := _anderer_raum(tuer, "Draussen")
 		var tuer_innen := _tuer_innenpunkt(tuer, empfang_id)
 		var empfang := _raum_daten(empfang_id)
-		var innenweg := _innenweg(tuer_innen, innen, _polygon(empfang))
+		var innenweg := _innenweg(tuer_innen, innen, _polygone[empfang["id"]])
 		var weg: Array[Vector2] = [aussen, tuerpunkt]
 		weg.append_array(innenweg)
 		if raus:

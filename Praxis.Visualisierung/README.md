@@ -136,12 +136,16 @@ die Raumkapazitäten gesetzt; die Offline-Personalbesetzung wird zusätzlich
 
 ## Architektur
 
+Die technische Analyse, Messwerte und Testbefunde stehen im [Refactoring-Bericht](./REFACTORING.md).
+
 | Bereich | Datei |
 | --- | --- |
-| Laden, Speichern, Validieren, Baumodus-Daten | [PraxisLayout.gd](./PraxisLayout.gd) |
+| Laden, Speichern und Layoutbearbeitung | [PraxisLayout.gd](./PraxisLayout.gd) |
 | Gemeinsamer Konfigurationszugang | [KonfigurationLader.gd](./Konfiguration/KonfigurationLader.gd) |
 | 3D-Aufbau | [Praxis.gd](./Raum3D/Praxis.gd), [Raum.gd](./Raum3D/Raum.gd) |
-| ID- und Referenzpruefung | [RaumLayout.gd](./Raum3D/RaumLayout.gd) |
+| Layoutvalidierung | [LayoutPruefung.gd](./Layout/LayoutPruefung.gd) |
+| Indizes fuer Raum- und Objekt-IDs | [RaumLayout.gd](./Raum3D/RaumLayout.gd) |
+| Viewport und Kamera | [PraxisAnsicht.tscn](./Raum3D/PraxisAnsicht.tscn), [PraxisKamera.gd](./Raum3D/PraxisKamera.gd) |
 | Deklarative Moebeltypen | [Ausstattung.gd](./Raum3D/Ausstattung/Ausstattung.gd) |
 | Patientenpositionen | [PatientenTimeline.gd](./Patienten/PatientenTimeline.gd) |
 | Personalplanung | [PersonalVerwaltung.gd](./Personal/PersonalVerwaltung.gd) |

@@ -3,7 +3,7 @@ extends Node3D
 
 const PATIENT_SZENE = preload("res://Patienten/Modelle/WardPatient.glb")
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
-var wartepositionen: Array[Vector2] = KONFIGURATION.wartepositionen()
+var wartepositionen: Variant = null
 # Die importierte Figur hat stark verkleinerte Skelettkoordinaten.
 # Bei Faktor 25 liegt ihre Hoehe in der Praxis bei etwa 1,75 m.
 const FIGUR_GROESSE := 15.0
@@ -17,6 +17,8 @@ var bewegt_sich := false
 var sitzt := false
 
 func _ready() -> void:
+	if wartepositionen == null:
+		wartepositionen = KONFIGURATION.wartepositionen()
 	var modell := PATIENT_SZENE.instantiate() as Node3D
 	modell.scale = Vector3.ONE * FIGUR_GROESSE
 	add_child(modell)
@@ -72,7 +74,7 @@ func aktualisieren(punkt: Vector3, richtung: Vector3, delta: float, station: Str
 		_sitzpose_anwenden()
 
 func _auf_wartestuhl(punkt: Vector3) -> bool:
-	for warteposition in wartepositionen:
+	for warteposition: Vector2 in wartepositionen:
 		if Vector2(punkt.x, punkt.z).distance_squared_to(warteposition) < 0.01:
 			return true
 	return false

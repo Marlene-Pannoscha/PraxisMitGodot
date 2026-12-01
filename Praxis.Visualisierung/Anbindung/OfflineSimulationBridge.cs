@@ -15,7 +15,9 @@ public partial class OfflineSimulationBridge : Node
     private readonly GDictionary personalzahlen = new();
     private readonly GDictionary standardPersonalzahlen = new();
     private readonly OfflineSimulationsuhr uhr = new(MinutenProSekunde);
+    private readonly Dictionary<string, (string ArbeitsplatzId, string RaumId)> personalplaetze = new();
     private SimulationLiveEvent[] plan = [];
+    private int[] naechstesPatientenEreignis = [];
     private OriginalLauf? modell;
     private double dauer = 480;
     private double oeffnungsdauer = 480;
@@ -74,7 +76,21 @@ public partial class OfflineSimulationBridge : Node
         vorschau.Umgebung.Run(vorschau.MaximaleDauer);
         var neuesModell = OriginalSimulation.Vorbereiten(EreignisEmpfangen);
         plan = vorschauEreignisse.ToArray();
+        naechstesPatientenEreignis = IndexierePatientenEreignisse(plan);
         ModellUebernehmen(neuesModell);
+    }
+
+    private static int[] IndexierePatientenEreignisse(IReadOnlyList<SimulationLiveEvent> ereignisse)
+    {
+        var nachfolger = new int[ereignisse.Count];
+        var letzterIndex = new Dictionary<int, int>();
+        for (int index = ereignisse.Count - 1; index >= 0; index--)
+        {
+            int patientId = ereignisse[index].PatientId;
+            nachfolger[index] = letzterIndex.GetValueOrDefault(patientId, -1);
+            letzterIndex[patientId] = index;
+        }
+        return nachfolger;
     }
 
     private void ModellUebernehmen(OriginalLauf neuesModell)
@@ -106,6 +122,12 @@ public partial class OfflineSimulationBridge : Node
             ["schwesterId"] = schwesterId,
             ["bewegungsdauerMinuten"] = Bewegungsdauer(index, ev)
         };
+        string? kernId = arztId > 0 ? $"arzt_{arztId}" : schwesterId > 0 ? $"schwester_{schwesterId}" : null;
+        if (kernId is not null && personalplaetze.TryGetValue(kernId, out var platz))
+        {
+            daten["arbeitsplatzId"] = platz.ArbeitsplatzId;
+            daten["raumId"] = platz.RaumId;
+        }
         ereignisse.Add(daten);
         // Main.gd empfaengt dieses Signal in _simulation_ereignis und aktualisiert die Figuren.
         // Personalzahlen und Raumgrundrisse werden mit diesem Patientensignal nicht uebertragen.
@@ -123,10 +145,9 @@ public partial class OfflineSimulationBridge : Node
         int schwesterId = ev.SchwesterId ?? 0;
         if ((!arzt || arztId > 0) && (!schwester || schwesterId > 0))
             return (arztId, schwesterId);
-        for (int i = index + 1; i < plan.Length; i++)
+        for (int i = naechstesPatientenEreignis[index]; i >= 0; i = naechstesPatientenEreignis[i])
         {
             var naechstes = plan[i];
-            if (naechstes.PatientId != ev.PatientId) continue;
             if (arzt && naechstes.EventTyp == "startet_arzt_behandlung")
                 return (naechstes.ArztId ?? arztId, schwesterId);
             if (schwester && naechstes.EventTyp == "startet_schwester_prozess")
@@ -152,16 +173,26 @@ public partial class OfflineSimulationBridge : Node
             _ => null
         };
         if (ankunft is null) return 0;
-        for (int i = index + 1; i < plan.Length; i++)
+        for (int i = naechstesPatientenEreignis[index]; i >= 0; i = naechstesPatientenEreignis[i])
         {
             var naechstes = plan[i];
-            if (naechstes.PatientId != ev.PatientId) continue;
             if (naechstes.EventTyp == ankunft)
                 return Math.Max(0, naechstes.Zeit - ev.Zeit);
             if (naechstes.EventTyp.StartsWith("geht_") || naechstes.EventTyp.StartsWith("verlaesst_"))
                 break;
         }
         return 0;
+    }
+
+    public void PersonalplaetzeAnwenden(Godot.Collections.Array plaetze)
+    {
+        personalplaetze.Clear();
+        foreach (var eintrag in plaetze)
+        {
+            var platz = eintrag.AsGodotDictionary();
+            string id = platz.TryGetValue("kern_id", out var kernId) ? kernId.AsString() : platz["personal_id"].AsString();
+            personalplaetze[id] = (platz["arbeitsplatz_id"].AsString(), platz["raum_id"].AsString());
+        }
     }
 
     public void Initialisieren() => ZustandMelden();
