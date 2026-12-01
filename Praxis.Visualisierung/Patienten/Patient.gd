@@ -3,10 +3,10 @@ extends Node3D
 
 const PATIENT_SZENE = preload("res://Patienten/Modelle/WardPatient.glb")
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
-var wartepositionen: Array[Vector2] = KONFIGURATION.wartepositionen()
+var warteplaetze: Array = KONFIGURATION.layout().get("warteplaetze", [])
 # Die importierte Figur hat stark verkleinerte Skelettkoordinaten.
-# Bei Faktor 25 liegt ihre Hoehe in der Praxis bei etwa 1,75 m.
-const FIGUR_GROESSE := 15.0
+# Faktor 25 ergibt beim stehenden Modell rund 1,73 m Skelettspanne.
+const FIGUR_GROESSE := 25.0
 # Schnellere Schritte und Armschwuenge machen das Gehen besser erkennbar.
 const GEH_ANIMATION_TEMPO := 5.0
 
@@ -50,9 +50,10 @@ func aktualisieren(punkt: Vector3, richtung: Vector3, delta: float, station: Str
 	position = punkt
 	var geht := richtung.length_squared() > 0.001
 	var soll_sitzen := not geht and station in ["Wartezimmer", "WartezimmerSchwester", "SchwesterWarten", "Arzt", "Schwester"]
-	# Nur die sieben belegbaren Stuehle im Wartezimmer haben Sitzpositionen.
+	var wartestuhl: Dictionary = {}
 	if station in ["Wartezimmer", "WartezimmerSchwester", "SchwesterWarten"]:
-		soll_sitzen = soll_sitzen and _auf_wartestuhl(punkt)
+		wartestuhl = _wartestuhl(punkt)
+		soll_sitzen = soll_sitzen and not wartestuhl.is_empty()
 	if geht != bewegt_sich or soll_sitzen != sitzt:
 		bewegt_sich = geht
 		sitzt = soll_sitzen
@@ -66,16 +67,21 @@ func aktualisieren(punkt: Vector3, richtung: Vector3, delta: float, station: Str
 		rotation.y = atan2(richtung.x, richtung.z)
 	elif sitzt:
 		# Die Stuhllehne liegt hinter dem Patienten.
-		rotation.y = 0.0 if station == "Schwester" else PI
+		if wartestuhl.is_empty():
+			rotation.y = 0.0 if station == "Schwester" else PI
+		else:
+			var lehne := KONFIGURATION.punkt2(wartestuhl.get("lehnen_richtung", [0.0, 1.0]))
+			rotation.y = atan2(-lehne.x, -lehne.y)
 	animation.advance(delta * (GEH_ANIMATION_TEMPO if geht else 1.0))
 	if sitzt:
 		_sitzpose_anwenden()
 
-func _auf_wartestuhl(punkt: Vector3) -> bool:
-	for warteposition in wartepositionen:
-		if Vector2(punkt.x, punkt.z).distance_squared_to(warteposition) < 0.01:
-			return true
-	return false
+func _wartestuhl(punkt: Vector3) -> Dictionary:
+	for platz in warteplaetze:
+		var sitz := KONFIGURATION.punkt2(platz["position"])
+		if Vector2(punkt.x, punkt.z).distance_squared_to(sitz) < 0.01:
+			return platz
+	return {}
 
 func _sitzpose_anwenden() -> void:
 	# Oberschenkel nach vorne, Unterschenkel wieder zum Boden.

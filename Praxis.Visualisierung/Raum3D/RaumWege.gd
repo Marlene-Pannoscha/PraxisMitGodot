@@ -170,11 +170,22 @@ func _tuer_innenpunkt(tuer: Dictionary, raum_id: String) -> Vector2:
 	if raum.is_empty():
 		return tuerpunkt
 	var polygon := _polygon(raum)
+	# Punkte auf der Wandkante koennen zum Polygon gehoeren.
+	# Der Punkt mit mehr Wandabstand fuehrt durch die Tuer in den Raum.
+	var innenpunkt := tuerpunkt
+	var groesster_abstand := 0.0
 	for richtung in [Vector2.LEFT, Vector2.RIGHT, Vector2.UP, Vector2.DOWN]:
 		var kandidat: Vector2 = tuerpunkt + richtung * 0.65
-		if Geometry2D.is_point_in_polygon(kandidat, polygon):
-			return kandidat
-	return tuerpunkt
+		if not Geometry2D.is_point_in_polygon(kandidat, polygon):
+			continue
+		var abstand := INF
+		for i in polygon.size():
+			var wandpunkt := Geometry2D.get_closest_point_to_segment(kandidat, polygon[i], polygon[(i + 1) % polygon.size()])
+			abstand = minf(abstand, kandidat.distance_to(wandpunkt))
+		if abstand > groesster_abstand:
+			groesster_abstand = abstand
+			innenpunkt = kandidat
+	return innenpunkt
 
 func _flur_distanz(raum_id: String, besucht: Dictionary) -> int:
 	var raum := _raum_daten(raum_id)

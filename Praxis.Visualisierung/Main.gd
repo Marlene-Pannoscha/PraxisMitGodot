@@ -631,6 +631,7 @@ func _aktualisiere_patienten(delta: float) -> void:
 				continue
 			var figur := Node3D.new()
 			figur.set_script(PATIENT_SCRIPT)
+			figur.warteplaetze = layout_daten.get("warteplaetze", [])
 			patienten_welt.add_child(figur)
 			patienten_figuren[patient_id] = figur
 			var nummer := Label3D.new()

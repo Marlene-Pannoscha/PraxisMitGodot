@@ -93,18 +93,20 @@ func testen() -> void:
 		pruefe(figur.animation.has_animation("Gehen") and figur.animation.has_animation("Warten"), "Gobkit-Gehen und -Warten vorhanden")
 		var mesh := figur.find_child("WardPatient", true, false) as MeshInstance3D
 		pruefe(mesh != null and mesh.mesh.get_surface_count() > 0, "Gobkit-Patient hat 3D-Geometrie")
+		figur.aktualisieren(figur.position, Vector3.ZERO, 0.2)
 		var min_y := INF
 		var max_y := -INF
 		for knochen in range(skelett.get_bone_count()):
 			var hoehe := skelett.to_global(skelett.get_bone_global_pose(knochen).origin).y
 			min_y = minf(min_y, hoehe)
 			max_y = maxf(max_y, hoehe)
-		pruefe(max_y - min_y > 1.3 and max_y - min_y < 2.5, "Gobkit-Patient hat menschliche Groesse")
+		pruefe(max_y - min_y > 1.3 and max_y - min_y < 2.5, "Gobkit-Patient hat menschliche Groesse (%.2f m)" % (max_y - min_y))
 		figur.aktualisieren(figur.position, Vector3.FORWARD, 0.1)
 		pruefe(figur.animation.current_animation == "Gehen", "Gobkit-Patient geht")
 		figur.aktualisieren(figur.position, Vector3.ZERO, 0.1)
 		pruefe(figur.animation.current_animation == "Warten", "Gobkit-Patient wartet")
-		figur.aktualisieren(Vector3(-8.5, 0.06, -5.0), Vector3.ZERO, 0.1, "Wartezimmer")
+		var sitz: Array = szene.layout_daten["warteplaetze"][0]["position"]
+		figur.aktualisieren(Vector3(sitz[0], 0.06, sitz[1]), Vector3.ZERO, 0.1, "Wartezimmer")
 		pruefe(figur.animation.current_animation == "Sitzen" and figur.sitzt, "Patient sitzt auf dem Wartezimmerstuhl")
 		figur.aktualisieren(Vector3(6.5, 0.06, -4.0), Vector3.ZERO, 0.1, "Arzt")
 		pruefe(figur.animation.current_animation == "Sitzen" and figur.sitzt, "Patient sitzt bei der Behandlung")

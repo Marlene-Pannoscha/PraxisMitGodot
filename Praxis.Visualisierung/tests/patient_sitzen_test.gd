@@ -17,11 +17,15 @@ func testen() -> void:
 	root.add_child(figur)
 	await process_frame
 	pruefe(figur.skelett != null and figur.bein_grundpose.size() == 4, "Vier Beinknochen fuer die Sitzpose gefunden")
-	figur.aktualisieren(Vector3(-8.5, 0.06, -5.0), Vector3.ZERO, 0.1, "Wartezimmer")
+	var stuhl: Dictionary = figur.warteplaetze[0]
+	var sitz: Array = stuhl["position"]
+	figur.aktualisieren(Vector3(sitz[0], 0.06, sitz[1]), Vector3.ZERO, 0.1, "Wartezimmer")
 	pruefe(figur.sitzt and figur.animation.current_animation == "Sitzen", "Wartezimmer: sitzende Figur")
 	var oberschenkel: int = figur.skelett.find_bone("ufsvxn")
 	pruefe(not figur.skelett.get_bone_pose_rotation(oberschenkel).is_equal_approx(figur.bein_grundpose[oberschenkel]), "Sitzpose beugt die Beine")
-	pruefe(is_equal_approx(figur.rotation.y, PI), "Figur blickt von der Stuhllehne weg")
+	var lehne: Array = stuhl["lehnen_richtung"]
+	var blick := Vector2(sin(figur.rotation.y), cos(figur.rotation.y))
+	pruefe(blick.is_equal_approx(-Vector2(lehne[0], lehne[1]).normalized()), "Figur blickt von der Stuhllehne weg")
 	figur.aktualisieren(Vector3(-9.0, 0.06, -1.6), Vector3.ZERO, 0.1, "Wartezimmer")
 	pruefe(not figur.sitzt and figur.animation.current_animation == "Warten", "Ohne Stuhl: stehende Figur")
 	figur.aktualisieren(Vector3(2.0, 0.06, 4.5), Vector3.ZERO, 0.1, "Schwester")
