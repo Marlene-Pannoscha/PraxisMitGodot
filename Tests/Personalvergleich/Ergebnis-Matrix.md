@@ -1,5 +1,8 @@
 # Personal-Matrix und Rollenpriorität: Messung vom 01.12.2026
 
+Historischer Messstand vor der später ergänzten Stammrollen-Bevorzugung.
+Die folgenden Messergebnisse und die beschriebene Auswahlregel beziehen sich auf diesen Stand.
+
 Umgesetzt ist exakt diese Vorlagenliste:
 
 | ID | Stammrolle | Erlaubte Rollen |

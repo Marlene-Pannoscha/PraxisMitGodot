@@ -43,7 +43,7 @@ public static class OriginalSimulation
     public static double Oeffnungsdauer => (double)Wert("SIMULATIONSDAUER");
 
     // Momentaufnahme der bereits vom Kern geladenen Werte. Keine zweite JSON-Auswertung in Godot.
-    // Dies sind getrennte Personen je Rolle; gemeinsame Qualifikationen folgen in Schritt 2.
+    // Im dynamischen Betrieb sind dies Stammrollenzahlen; gemeinsame Faehigkeiten stehen im Einsatzplan.
     public static IReadOnlyDictionary<string, int> PersonalzahlenLesen() => new Dictionary<string, int>
     {
         ["Rezeption"] = RezeptionKonfiguration.ANZAHL_REZEPTIONISTEN,
@@ -77,6 +77,9 @@ public static class OriginalSimulation
         return daten;
     }
 
+    // ROLLENWECHSEL - Mit Einsatzplan startet der originale PatientenProzess mit gemeinsamen
+    // Personen/Arbeitsplaetzen. Ohne Plan bleibt der bisherige Ausfuehrungspfad aktiv.
+    // Reflection oeffnet nur den Einstieg; sie kopiert keine fachliche Simulationslogik.
     public static OriginalLauf Vorbereiten(Action<SimulationLiveEvent> veroeffentlichen, PersonalEinsatzplan? einsatzplan = null)
     {
         var daten = new SimulationsDaten();
@@ -89,6 +92,8 @@ public static class OriginalSimulation
         // Nur das Fortschalten seiner SimSharp-Uhr übernimmt die Darstellung.
         Func<Simulation, TimeSpan, Task> initialisieren = (env, dauer) =>
         {
+            // Den wirklich vom Tagesprozess erzeugten Pool weiterreichen.
+            // Godot darf dessen Momentaufnahmen lesen, erzeugt aber keinen zweiten Personalpool.
             var pool = prozess.GetType().GetProperty("Personalpool")?.GetValue(prozess) as PersonalRollenPool;
             lauf = new OriginalLauf(env, dauer, daten, pool);
             return Task.CompletedTask;

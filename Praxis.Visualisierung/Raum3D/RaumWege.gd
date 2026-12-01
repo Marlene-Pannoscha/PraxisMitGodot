@@ -237,6 +237,9 @@ func _raumweg_zum_flur(punkt: Vector2, raum_id: String, besucht: Dictionary) -> 
 	return weg
 
 ## Geometrische Layoutdaten fuer die unabhaengige Personalwegezeit im Simulationskern.
+# ROLLENWECHSEL - Oeffentlicher Zugriff auf die vorhandene Layout-Weggeometrie.
+# Main.gd exportiert diese Punkte an den Simulationskern; Personalgeschwindigkeit,
+# Reservierung und Ankunftszeit werden nicht in dieser Geometrieklasse entschieden.
 func wegpunkte(start: Vector2, ziel: Vector2) -> Array[Vector2]:
 	return _wegpunkte(start, ziel)
 

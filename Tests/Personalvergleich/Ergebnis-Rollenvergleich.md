@@ -1,5 +1,9 @@
 # Neuer Simulationsablauf: mit und ohne Rollenwechsel
 
+**Historischer Messstand vor Einführung der Stammrollen-Bevorzugung.** Die Zahlen
+bleiben als Vergleich erhalten. Ein erneuter Lauf mit dem heutigen Code verwendet
+die neue Personenauswahl und kann deshalb andere Ergebnisse liefern.
+
 Ausgeführt am 01.12.2026. Beide Varianten verwenden den aktuellen gemeinsamen
 Personalpool, dieselbe Rollenpriorität, Arbeitsplatzwahl und Wegelogik.
 Ohne Rollenwechsel wird jede Person auf ihre Stammrolle beschränkt.

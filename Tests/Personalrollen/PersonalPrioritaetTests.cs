@@ -11,6 +11,7 @@ internal static class PersonalPrioritaetTests
 
     public static void Pruefe()
     {
+        PruefeStammrollenBevorzugung();
         var arzt = new PersonalDefinition("flex_arzt", "Arzt", new[] { "Arzt", "Schwester", "Rezeption" });
         var schwester = new PersonalDefinition("flex_schwester", "Schwester", new[] { "Schwester", "Rezeption" });
         var rezeption = new PersonalDefinition("empfang", "Rezeption", new[] { "Rezeption" });
@@ -71,5 +72,38 @@ internal static class PersonalPrioritaetTests
         Sicher(arztWartend.Person is null && pflegeAktiv.Person?.Id == schwester.Id,
             "Nicht ausführbarer Arztauftrag lässt passende Schwesteraufgabe zu");
         Console.WriteLine("ROLLENPRIORITÄT UND PERSONENAUSWAHL: BESTANDEN");
+    }
+
+    private static void PruefeStammrollenBevorzugung()
+    {
+        // Fremde Stammrolle zuerst einreihen: FIFO allein soll hier nicht entscheiden.
+        foreach (var (rolle, andere) in new[] { ("Rezeption", "Schwester"), ("Schwester", "Arzt"), ("Arzt", "Rezeption") })
+        {
+            var fremd = new PersonalDefinition("hilfe", andere, new[] { andere, rolle });
+            var stamm = new PersonalDefinition("stamm", rolle, new[] { rolle, andere });
+            var pool = new PersonalRollenPool(new Simulation(), new[] { fremd, stamm });
+            using var erste = pool.Anfordern(rolle);
+            Sicher(erste.Person?.Id == "stamm", "Passende Stammrolle wird bei " + rolle + " vor früher freiem Personal bevorzugt");
+            using var zweite = pool.Anfordern(rolle);
+            Sicher(zweite.Person?.Id == "hilfe", "Bei beschäftigter Stammkraft hilft anderes qualifiziertes Personal bei " + rolle + " aus");
+            Sicher(pool.FreiePersonalIds(rolle).Count == 0 && pool.FreiePersonalIds(andere).Count == 0,
+                "Bevorzugte Stammkraft und Aushilfe fehlen in allen Idle-Listen");
+        }
+
+        var aushilfe = new PersonalDefinition("pflege", "Schwester", new[] { "Schwester", "Rezeption" });
+        var empfang = new PersonalDefinition("empfang_flex", "Rezeption", new[] { "Rezeption", "Schwester", "Arzt" });
+        var team = new PersonalRollenPool(new Simulation(), new[] { aushilfe, empfang });
+        using var r1 = team.Anfordern("Rezeption");
+        Sicher(r1.Person?.Id == empfang.Id, "Stammrolle hat Vorrang auch vor einer Aushilfe mit weniger Fähigkeiten");
+        using var r2 = team.Anfordern("Rezeption");
+        r1.Dispose();
+        using var r3 = team.Anfordern("Rezeption");
+        Sicher(r2.Person?.Id == aushilfe.Id && r3.Person?.Id == empfang.Id,
+            "Wieder freie Stammkraft übernimmt neue Aufgabe, ohne laufende Aushilfe zu unterbrechen");
+
+        var spezialist = new PersonalDefinition("empfang_spezial", "Rezeption", new[] { "Rezeption" });
+        var gleich = new PersonalRollenPool(new Simulation(), new[] { empfang, spezialist });
+        using var r4 = gleich.Anfordern("Rezeption");
+        Sicher(r4.Person?.Id == spezialist.Id, "Unter Personen gleicher Stammrolle werden weiterhin weniger Fähigkeiten bevorzugt");
     }
 }

@@ -51,7 +51,7 @@ var zimmer_leuchten: Dictionary = {}
 var personal_figuren: Array[Node3D] = []
 var personal_plan: Array = []
 # Startvorlagen liefern Identitaet, Qualifikationen und Aussehen. Die aktive
-# Arbeitsplatzbelegung steht getrennt in personal_plan und bleibt bis zum Neustart bestehen.
+# personal_plan speichert Startplaetze; die aktuelle Arbeitsplatzreservierung verwaltet der Kern.
 var personal_vorlagen: Array = []
 var wiedergabe_ende := SIMULATIONSENDE
 var rezeption_plaetze: Dictionary = {}
@@ -229,6 +229,9 @@ func _baue_patienten_ebene() -> void:
 
 ## Verbindet die Personalvorlagen des Kerns mit dem vorhandenen Offline-Lauf: Erst die gesamte
 ## Besetzung pruefen, danach Einsatzkapazitaeten uebergeben und Figuren erstellen.
+# ROLLENWECHSEL - Einstieg beim Laden: Vorlagen lesen, eingestellte Personen bestimmen,
+# gespeicherte Startplaetze pruefen und daraus den Einsatzplan fuer den Kern aufbauen.
+# Die Standardbesetzung bleibt 1 Rezeption, 1 Schwester und 2 Aerzte; weitere Vorlagen stellen niemanden ein.
 func _baue_personal() -> String:
 	var plaetze: Array
 	if offline_modus:
@@ -289,6 +292,9 @@ func _personalplan_anwenden(plaetze: Array) -> void:
 		_aktualisiere_personalzustand()
 
 ## Layoutwege sind Eingabedaten. Auswahl, Reservierung und Zeitberechnung erfolgen im Kern.
+# Fuer jedes Paar von Arbeitsplaetzen eine geometrische Wegliste als reine Daten erzeugen.
+# SimSharp berechnet daraus Personalwegezeiten; Godot waehlt hier keine laufende Aufgabe.
+# Patientenwegezeiten bleiben bislang separat konfigurierte feste Zeiten.
 func _dynamischen_personalplan_anwenden(plan: Dictionary) -> String:
 	var wege: Array = []
 	for von in layout_daten["arbeitsplaetze"]:
@@ -301,6 +307,8 @@ func _dynamischen_personalplan_anwenden(plan: Dictionary) -> String:
 	var personen: Array = plan.get("personen", PERSONAL_VERWALTUNG.personen_aus_plan(plan["plaetze"]))
 	return simulation.PersonalEinsatzplanAnwenden(personen, layout_daten["arbeitsplaetze"], plan["plaetze"], wege)
 
+# Stabile Personen-ID statt Rollen-Nummer zum Wiederfinden der Figur verwenden.
+# Eine Schwesterfigur bleibt dieselbe Person, auch wenn sie jetzt Rezeption uebernimmt.
 func _aktualisiere_personalzustand() -> void:
 	if not offline_modus or not is_instance_valid(simulation) or not simulation.has_method("PersonalZustaendeLesen"):
 		return
@@ -334,6 +342,8 @@ func _personal_oeffnen() -> void:
 ## Eingaben veraendern den aktiven Lauf erst, wenn Validierung und neuer Vorlauf erfolgreich sind.
 ## anzahlen bezeichnet eingestellte Personen nach Stammrolle. Die Einsatzrollen in
 ## personen bestimmen nur die Startpositionen; Aufgaben werden anschliessend im Kern verteilt.
+# UI-Entwurf erst vollstaendig pruefen und im Kern vorbereiten. Nur im Erfolgsfall
+# Figuren ersetzen und den Tag neu starten; Abbrechen oder Fehler lassen den alten Lauf bestehen.
 func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String:
 	var fehlermeldung := ""
 	if not offline_modus:
@@ -896,6 +906,9 @@ func _simulation_ereignis(ereignis: Dictionary) -> void:
 	patienten = timeline.patienten
 	_aktualisiere_patienten(0.0)
 
+# Im neuen Ablauf hat der Kern den Arbeitsplatz bereits verbindlich ausgewaehlt.
+# Diese ID deshalb vor der aelteren numerischen Arzt-/Schwester-Zuordnung verwenden,
+# damit Patient und Personal trotz Rollenwechsel dasselbe Ziel ansteuern.
 func _ereignis_mit_layoutziel(ereignis: Dictionary) -> Dictionary:
 	var ergebnis: Dictionary = ereignis.duplicate(true)
 	if not String(ergebnis.get("arbeitsplatzId", "")).is_empty():

@@ -183,7 +183,9 @@ Die zentrale Personalvorlagen-Matrix lautet:
 Das sind Vorlagen, keine automatisch eingestellten sechs Personen. Die Zahlenfelder
 bestimmen die Besetzung. Aufgaben werden unter den aktuell ausfuehrbaren Anfragen
 nach Arzt, Schwester, Rezeption sortiert, danach nach Patientenprioritaet und FIFO.
-Personal mit weniger erlaubten Rollen wird bevorzugt; bei gleicher Anzahl bleibt
+Unter den geeigneten freien Personen wird zuerst die passende Stammrolle bevorzugt.
+Ist keine Stammkraft frei, hilft anderes qualifiziertes Personal aus. Innerhalb
+beider Gruppen werden weniger erlaubte Rollen bevorzugt; bei gleicher Anzahl bleibt
 die FIFO-Reihenfolge der freien Personen bestehen. Es gibt keine Unterbrechung einer
 bereits reservierten Aufgabe oder eines begonnenen Weges.
 

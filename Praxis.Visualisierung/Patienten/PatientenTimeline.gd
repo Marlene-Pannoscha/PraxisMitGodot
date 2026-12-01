@@ -54,6 +54,9 @@ func arbeitsplatz_fuer_personal(rolle: String, personal_nummer: int) -> Dictiona
 		return {}
 	return passende[(personal_nummer - 1) % passende.size()]
 
+# ROLLENWECHSEL - Konkrete Arbeitsplatz-ID aus dem Kern zuerst verwenden.
+# Die bisherige Nummernzuordnung ist nur Rueckfall fuer alte Ereignisse.
+# So folgt ein Patient dem ausgewaehlten Arbeitsplatz statt der Stammrolle der Person.
 func arbeitsplatz_aus_ereignis(ev: Dictionary, rolle: String, personal_nummer: int) -> Dictionary:
 	var platz_id := String(ev.get("arbeitsplatzId", ""))
 	if not platz_id.is_empty() and arbeitsplaetze.has(platz_id):
@@ -166,6 +169,8 @@ func _eintrag(zeit: float, station: String, punkt: Vector2, typ: String, bewegt:
 func _ist_bewegung(typ: String) -> bool:
 	return typ.begins_with("geht_") or typ in ["verlaesst_nach_arzt_ohne_rezeption", "verlaesst_wartezimmer_fuer_arzt", "verlaesst_wartezimmer_schwester"]
 
+# geht_zum_rezeptionsplatz bezeichnet den Weg zum bereits reservierten Rezeptionsplatz.
+# Die Timeline zeichnet den Patientenweg; sie reserviert kein Personal und startet keine Behandlung.
 func _bewegungsziel(typ: String) -> String:
 	match typ:
 		"geht_zum_rezeptionsplatz": return "Rezeption"

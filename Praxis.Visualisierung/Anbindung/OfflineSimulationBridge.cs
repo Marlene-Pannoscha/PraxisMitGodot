@@ -24,6 +24,8 @@ public partial class OfflineSimulationBridge : Node
     private string status = "Offline: nicht geladen";
     private int[]? layoutAnzahlen;
     private double[]? layoutFlaechen;
+    // ROLLENWECHSEL - Die vollstaendige Besetzung und Layoutwege fuer den Offline-Lauf.
+    // Reset verwendet denselben unveraenderlichen Plan und erzeugt neue Laufzeitzustaende.
     private PersonalEinsatzplan? personalEinsatzplan;
 
     public void LayoutKonfigurationSetzen(int aerzte, int schwestern, int rezeptionen,
@@ -68,6 +70,8 @@ public partial class OfflineSimulationBridge : Node
         ModellUebernehmen(OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan));
     }
 
+    // Vorschau und echter Lauf werden mit gleichen Daten und gleichem Seed vorbereitet.
+    // Der Vorlauf dient der Darstellung/Pruefung; der echte Lauf verarbeitet eigene SimSharp-Ereignisse.
     private void DarstellungsplanVorbereiten()
     {
         // Erst beide Laeufe erfolgreich vorbereiten, dann den bisherigen Lauf ersetzen.
@@ -177,6 +181,9 @@ public partial class OfflineSimulationBridge : Node
     public GDictionary PersonalStandardwerteLesen() => standardPersonalzahlen.Duplicate();
 
     // Vollstaendige Eingabe: Die Liste enthaelt nur tatsaechlich eingestellte Personen.
+    // Entwurf uebernehmen: Godot-Dictionaries in reine Kernobjekte umwandeln, validieren
+    // und erst nach erfolgreicher Vorbereitung anwenden. Ein Fehler behaelt die alte Besetzung.
+    // individuell und modell sind UI-/Speicherinformationen; der Kern braucht ID, Stammrolle und Qualifikationen.
     public string PersonalEinsatzplanAnwenden(GArray eingestellte, GArray arbeitsplaetze, GArray startplaetze, GArray wege)
     {
         if (modell is null) return "Die Offline-Simulation ist nicht geladen.";
@@ -184,6 +191,8 @@ public partial class OfflineSimulationBridge : Node
         var alterPlan = personalEinsatzplan;
         try
         {
+            // Nur diese ausdruecklich eingestellten Personen erzeugen Laufzeitobjekte.
+            // Die groessere Vorlagenliste aus personal.json wird nicht zusaetzlich eingestellt.
             var personen = eingestellte.Select(p => new PersonalDefinition(p["id"].AsString(),
                 p["stammrolle"].AsString(), p["qualifikationen"].AsGodotArray().Select(r => r.AsString()))).ToArray();
             var plaetze = arbeitsplaetze.Select(p => new PersonalArbeitsplatz(p["id"].AsString(),
@@ -196,6 +205,8 @@ public partial class OfflineSimulationBridge : Node
             foreach (string rolle in new[] { "Rezeption", "Schwester", "Arzt" })
                 if (!personen.Any(p => p.Qualifikationen.Contains(rolle)) || !plaetze.Any(p => p.Rolle == rolle))
                     throw new ArgumentException("Personal oder Arbeitsplatz fuer " + rolle + " fehlt.");
+            // Jede Person genau einmal nach Stammrolle zaehlen. Die Zahlen sind keine gleichzeitige
+            // Kapazitaetsgarantie: Wer gerade eine andere Rolle bedient, fehlt fuer seine Stammaufgabe.
             var zahlen = new[] { "Rezeption", "Schwester", "Arzt" }.ToDictionary(r => r, r => personen.Count(p => p.Stammrolle == r));
             OriginalSimulation.PersonalzahlenSetzen(zahlen);
             personalEinsatzplan = neu;
@@ -211,6 +222,8 @@ public partial class OfflineSimulationBridge : Node
         }
     }
 
+    // Lesende Momentaufnahme zum aktuellen Modellzeitpunkt, einschliesslich Wegposition.
+    // Main.gd ordnet sie anhand der stabilen ID der passenden Figur zu. Keine Rollenentscheidung in Godot.
     public GArray PersonalZustaendeLesen()
     {
         var ergebnis = new GArray();
@@ -229,6 +242,8 @@ public partial class OfflineSimulationBridge : Node
 
     // Der Aufrufer prueft vorher die Godot-Arbeitsplaetze. Diese Methode prueft die Kernwerte
     // erneut und baut einen neuen Vorlauf auf. Sie schreibt keine JSON-Datei.
+    // Kompatibilitaetszugang fuer bisherige reine Zahlenaufrufe. Im dynamischen Betrieb
+    // genuegen Zahlen nicht: Personen und ihre individuellen Faehigkeiten muessen mitgegeben werden.
     public string PersonalzahlenAnwenden(GDictionary eingabe)
     {
         if (modell is null) return "Die Offline-Simulation ist nicht geladen.";

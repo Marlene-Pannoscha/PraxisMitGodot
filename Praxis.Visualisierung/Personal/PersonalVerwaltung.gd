@@ -9,6 +9,8 @@ const ROLLEN: Array[String] = ["Rezeption", "Schwester", "Arzt"]
 
 ## Alte Eintraege ohne Stamm-/Einsatzrolle bleiben lesbar.
 ## Ohne neue Felder gelten die erste Qualifikation als Stammrolle und diese als Einsatzrolle.
+# ROLLENWECHSEL - Gemeinsame Personenstruktur fuer JSON, Dialog und gespeicherte Layouts.
+# individuell reist mit der Person mit, damit selbst gewaehlte Faehigkeiten erhalten bleiben.
 static func person_normalisieren(person: Dictionary) -> Dictionary:
 	var qualifikationen = person.get("qualifikationen", [])
 	var stammrolle := String(person.get("stammrolle", qualifikationen[0] if qualifikationen is Array and not qualifikationen.is_empty() else ""))
@@ -17,6 +19,8 @@ static func person_normalisieren(person: Dictionary) -> Dictionary:
 		"modell": String(person.get("modell", stammrolle)), "individuell": person.get("individuell", false) == true}
 
 ## Neue Personen beginnen nur mit ihrer Stammqualifikation. Vorlagen-IDs sind reserviert.
+# IDs bleiben pro Person stabil. Auch noch nicht eingestellte Vorlagen-IDs
+# reservieren, damit beispielsweise eine neue S4 spaeter nicht mit S2 oder S3 kollidiert.
 static func neue_person(rolle: String, personen: Array, vorlagen: Array = []) -> Dictionary:
 	assert(rolle in ROLLEN)
 	var praefix: String = {"Arzt": "A", "Schwester": "S", "Rezeption": "R"}[rolle]
@@ -64,6 +68,8 @@ static func personen_zahlen(personen: Array, feld := "einsatzrolle") -> Dictiona
 ## Die Zahlenfelder verwalten Personen nach Stammrolle, unabhaengig vom Einsatz.
 ## Vorhandene IDs und Rollen bleiben erhalten. Die Anzahl bestimmt, wie viele Vorlagen
 ## tatsaechlich eingestellt sind; eine Vorlage allein stellt keine weitere Person ein.
+# Mengenaenderungen stellen jede Person nur einmal ein. Vorhandene Entwuerfe haben
+# Vorrang vor Vorlagen, damit Checkboxaenderungen nicht beim naechsten Zahlenwechsel verloren gehen.
 static func personen_erstellen(anzahlen: Dictionary, vorlagen: Array, bisher: Array = []) -> Dictionary:
 	var fehler := personen_pruefen(vorlagen)
 	if fehler.is_empty():
@@ -103,6 +109,8 @@ static func personen_erstellen(anzahlen: Dictionary, vorlagen: Array, bisher: Ar
 
 ## Wandelt besetzte Arbeitsplaetze wieder in Personen um, etwa zum Oeffnen des Fensters
 ## oder zum Speichern im Layout. Positionen und Kernnummern werden getrennt neu geplant.
+# Aus dem Startplatzplan wieder bearbeitbare Personen gewinnen. Qualifikationen
+# und individuell mitnehmen; Koordinaten und technische Rollen-Nummern gehoeren nicht zur Identitaet.
 static func personen_aus_plan(plaetze: Array) -> Array:
 	var personen: Array = []
 	for platz in plaetze:
@@ -115,6 +123,9 @@ static func personen_aus_plan(plaetze: Array) -> Array:
 ## Kern-IDs werden je Einsatzrolle neu nummeriert; die Person-ID bleibt stabil.
 ## Beispiel: schwester_2 arbeitet als rezeption_2; schwester_3 kann dann als zweite
 ## Schwester des Kerns arbeiten. Die Zuordnung verhindert falsche Patientenwege.
+# Nur die Startaufstellung planen. einsatzrolle ist keine feste Laufzeitbindung.
+# Numerische kern_id dient der bisherigen Darstellung; personal_id bleibt die wirkliche Identitaet.
+# Spaetere Aufgaben und zufaellige Arbeitsplaetze bestimmt allein der C#-Rollenpool.
 static func personen_planen(personen: Array, arbeitsplaetze: Array, zuordnungen: Dictionary = {}) -> Dictionary:
 	var fehler := personen_pruefen(personen)
 	if not fehler.is_empty():
@@ -170,6 +181,9 @@ static func zuordnungen_behalten(personen: Array, plaetze: Array) -> Dictionary:
 ## Bekannte Vorlagen erhalten die zentrale Matrix auch bei gespeicherten Layouts.
 ## Nur die bisherigen Standard-IDs werden migriert; eigene Personen bleiben erhalten.
 ## Anzahl und passende Startplaetze bleiben bestehen. Keine Datei wird hier gespeichert.
+# Alte Standard-IDs auf S1/S2/S3/R1/A1/A2 abbilden und neue Vorlagen anwenden.
+# Ausnahme: individuell bearbeitete Personen behalten ihre eigenen Faehigkeiten.
+# Eine jetzt unzulaessige Startrolle faellt auf die Stammrolle zurueck; die Besetzungszahl bleibt erhalten.
 static func plan_mit_aktuellen_vorlagen(plan: Dictionary, vorlagen: Array, arbeitsplaetze: Array) -> Dictionary:
 	var alte_ids := {"schwester_1": "S1", "schwester_2": "S2", "schwester_3": "S3",
 		"rezeption_1": "R1", "arzt_1": "A1", "arzt_2": "A2"}
@@ -279,6 +293,9 @@ static func konfiguration_planen(konfiguration: Dictionary, arbeitsplaetze: Arra
 ## Ein neuer Arzt-/Schwesternraum erhaelt genau eine weitere Person in diesem Raum.
 ## Bestehende Besetzungen bleiben erhalten. Entfernte Raeume nehmen ihre Personen mit.
 ## Das Ergebnis ist ein Entwurf; erst der Aufrufer speichert und startet den Kern neu.
+# Der Baumodus uebernimmt die Startbesetzung samt individuellen Faehigkeiten.
+# Er speichert keine laufenden Reservierungen oder aktuellen Bewegungspositionen.
+# Nach dem Neustart erzeugt der Kern wieder einen neuen Tagespool.
 static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plaetze: Array, vorlagen: Array = []) -> Dictionary:
 	# PraxisLayout.gd hat Raeume, Arbeitsplaetze und Ausstattung bereits erzeugt.
 	# Der Vergleich zeigt, welche Raeume hinzugekommen oder entfernt worden sind.
@@ -334,6 +351,8 @@ static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plae
 	return plan
 
 ## Erzeugt fuer den Bauentwurf eine freie ID ohne die Identitaet einer alten Person zu kopieren.
+# Bei zusaetzlichen Raeumen zuerst eine unbenutzte passende Vorlage nehmen.
+# Erst danach neues Personal erzeugen; Vorlagen allein erhoehen die Besetzung nicht.
 static func _weitere_person(rolle: String, personen: Array, alte_plaetze: Array, vorlagen: Array = []) -> Dictionary:
 	for eintrag in vorlagen:
 		var vorlage := person_normalisieren(eintrag)

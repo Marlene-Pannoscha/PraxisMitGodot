@@ -115,6 +115,9 @@ func _ready() -> void:
 
 ## Bei jedem Oeffnen den aktiven Zustand kopieren. So sind zuvor abgebrochene Entwuerfe weg.
 ## Zahlen und Personalvorlagen stammen aus dem Kern; Godot bearbeitet nur den lokalen Entwurf.
+# ROLLENWECHSEL - Beim Oeffnen tiefe Kopien der aktiven Besetzung anlegen.
+# Bis Uebernehmen bleibt alles ein Entwurf; Abbrechen verwirft auch Faehigkeitsaenderungen.
+# Vorlagen definieren die Standards, werden aber nicht alle automatisch eingestellt.
 func vorbereiten(aktuell: Dictionary, standard: Dictionary, plaetze: Array, aktive_personen: Array = [], personal_vorlagen: Array = []) -> void:
 	standardwerte = standard.duplicate()
 	arbeitsplaetze = plaetze
@@ -140,6 +143,8 @@ func _eingabe_geaendert(_wert: float) -> void:
 ## Nach einer Aenderung der Zahlenfelder die Personenliste neu aufbauen.
 ## Vorhandene Einsaetze bleiben erhalten. Vorlagen bestimmen die Qualifikationen
 ## und Startrollen der neu eingestellten Personen; die Laufzeitvergabe erfolgt im Kern.
+# Die Zahlenfelder sind eine alternative Mengeneingabe. Vorhandene individuelle
+# Personen zuerst erhalten, danach fehlende Personen aus Vorlagen/mit neuer ID ergaenzen.
 func _personen_aktualisieren() -> void:
 	var entwurf: Dictionary = VERWALTUNG.personen_erstellen(eingaben(), vorlagen, personen)
 	personen_fehler = String(entwurf["fehler"])
@@ -147,6 +152,9 @@ func _personen_aktualisieren() -> void:
 		personen = entwurf["personen"]
 	_tabelle_aufbauen()
 
+# Pro Person Stammrolle, erlaubte Aufgaben und die nur angezeigte Startrolle darstellen.
+# Die Checkboxen erlauben Aufgaben, weisen aber keine aktuelle Aufgabe zu.
+# Die Stammqualifikation bleibt aktiviert und gesperrt, damit jede Person ihre Stammrolle ausueben darf.
 func _tabelle_aufbauen() -> void:
 	qualifikations_felder.clear()
 	for kind in personen_tabelle.get_children():
@@ -187,11 +195,15 @@ func _tabelle_aufbauen() -> void:
 		personen_tabelle.add_child(entfernen)
 	_pruefen()
 
+# Anzeigen nach Stammrolle aktualisieren, ohne erneut value_changed auszuloesen.
+# So erzeugt ein Klick auf Hinzufuegen nicht versehentlich einen zweiten Neuaufbau.
 func _zahlen_synchronisieren() -> void:
 	var zahlen: Dictionary = VERWALTUNG.personen_zahlen(personen, "stammrolle")
 	for rolle in VERWALTUNG.ROLLEN:
 		felder[rolle].set_value_no_signal(zahlen[rolle])
 
+# Zuerst gewaehlte Stammrolle verwenden, dann eine eindeutige ID A3/S4/R2 erzeugen.
+# Eine neue individuelle Person beginnt nur mit der Stammqualifikation; weitere Checkboxen sind frei waehlbar.
 func _person_hinzufuegen() -> void:
 	var rolle: String = VERWALTUNG.ROLLEN[neue_stammrolle.selected]
 	personen.append(VERWALTUNG.neue_person(rolle, personen, vorlagen))
@@ -199,6 +211,8 @@ func _person_hinzufuegen() -> void:
 	_zahlen_synchronisieren()
 	_tabelle_aufbauen()
 
+# Entfernen betrifft nur den Entwurf. Die bestehende Schnittstelle verlangt
+# mindestens eine Person je Stammrolle, deshalb kann die letzte nicht entfernt werden.
 func _person_entfernen(id: String) -> void:
 	for index in personen.size():
 		if personen[index]["id"] != id:
@@ -211,6 +225,9 @@ func _person_entfernen(id: String) -> void:
 		_tabelle_aufbauen()
 		return
 
+# individuell markiert eine bewusste Benutzerentscheidung: Beim spaeteren Laden
+# darf die zentrale Standardvorlage diese Faehigkeiten nicht ueberschreiben.
+# Entfaellt die bisherige Startqualifikation, auf die weiterhin erlaubte Stammrolle zurueckfallen.
 func _qualifikation_geaendert(aktiv: bool, id: String, rolle: String) -> void:
 	for person in personen:
 		if person["id"] != id or rolle == person["stammrolle"]:
@@ -239,6 +256,8 @@ func eingaben() -> Dictionary:
 	return zahlen
 
 ## Zeigt die resultierenden Einsatzzahlen und sperrt ungueltige Entwuerfe vor dem Uebernehmen.
+# Vor dem Neustart ausreichende passende Startplaetze pruefen. Eine weitere
+# Arztperson braucht weiterhin einen freien Arzt-Startplatz, auch wenn sie andere Rollen darf.
 func _pruefen() -> bool:
 	var plan: Dictionary = VERWALTUNG.personen_planen(personen, arbeitsplaetze)
 	var fehlertext := personen_fehler if not personen_fehler.is_empty() else String(plan["fehler"])
@@ -256,6 +275,8 @@ func fehler_anzeigen(text: String) -> void:
 	meldung.text = text.replace(", aber", ",\naber").replace(". Bitte", ".\nBitte")
 	meldung.add_theme_color_override("font_color", Color("#a12626"))
 
+# Zurueck zu 1/1/2 aus der Kernkonfiguration und zu den Faehigkeiten der Vorlagen.
+# Dies aendert nur den Fensterentwurf; erst Uebernehmen startet den neuen Lauf.
 func _standardwerte_laden(aktion: StringName) -> void:
 	if aktion != &"standard":
 		return

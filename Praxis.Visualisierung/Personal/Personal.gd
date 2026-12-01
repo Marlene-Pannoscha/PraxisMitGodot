@@ -91,6 +91,9 @@ func _ready() -> void:
 			skelett.set_bone_pose_rotation(knochen, bein_grundpose[knochen])
 	figur_modell.position.y = sitz_hoehe if rolle == "Rezeption" else steh_hoehe
 
+# ROLLENWECHSEL - Reine Darstellung: Rolle, Aufgabe und Position vom Kern uebernehmen.
+# modell bleibt das Aussehen der Person, rolle kann sich pro Aufgabe aendern.
+# Die Sitzpose der Rezeption wird beim Laufen aufgehoben; sie beeinflusst keine Modellzeit.
 func simulationszustand_anwenden(zustand: Dictionary, platzwinkel: float) -> void:
 	simulationsgesteuert = true
 	personal_zustand = String(zustand["zustand"])
@@ -114,6 +117,8 @@ func aktualisieren(delta: float) -> void:
 	animation.advance(delta)
 	if rolle == "Rezeption" and not personal_unterwegs:
 		_sitzpose_anwenden()
+	# Die alte lokale Wegpunktbewegung ueberspringen, sobald der Kern die Position liefert.
+	# Sonst wuerden Godot und SimSharp dieselbe Person gleichzeitig unterschiedlich bewegen.
 	if simulationsgesteuert:
 		return
 	if weg_index >= wegpunkte.size() or delta <= 0.0:

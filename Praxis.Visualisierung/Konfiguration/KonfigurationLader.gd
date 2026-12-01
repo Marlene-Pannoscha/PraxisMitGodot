@@ -18,6 +18,9 @@ static func layout() -> Dictionary:
 		return {}
 	return modell.daten
 
+# ROLLENWECHSEL - personal.json kommt aus dem C#-Ressourcenordner, andere
+# Darstellungskonfigurationen aus Godot. Deshalb gibt es keine zweite Personal-JSON
+# in Godot, die spaeter von der Simulation abweichen koennte.
 static func lesen(dateiname: String) -> Dictionary:
 	var pfad := "res://Konfiguration/" + dateiname
 	var inhalt: String
