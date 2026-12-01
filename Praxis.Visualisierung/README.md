@@ -14,6 +14,20 @@ Das Godot-Projekt liegt in diesem Ordner. Hauptszene ist `Main.tscn`.
 - `Baumodus` bietet eine visuelle Bauoberfläche für Raumtyp, Name, Position,
   Breite und Tiefe auf einem 0,5-m-Raster.
 
+## Aufbau der Visualisierung
+
+| Skript | Verantwortung |
+|---|---|
+| [Main.gd](Main.gd) | Verbindet die Hauptszene mit Simulationssitzung, Bedienung, Personal und Baumodus. |
+| [Simulationssitzung.gd](Anbindung/Simulationssitzung.gd) | Wählt die Offline- oder WebSocket-Bridge, verarbeitet deren Zustandsmeldungen und berechnet daraus den Animationstakt. |
+| [Patientenereignisse.gd](Patienten/Patientenereignisse.gd) | Ordnet Ereignisse den Layoutzielen zu und pflegt die Patienten-Timeline. Vom Kern gelieferte Arbeitsplatz-IDs haben Vorrang. |
+| [Patientendarstellung.gd](Patienten/Patientendarstellung.gd) und [Patientengruppen.gd](Patienten/Patientengruppen.gd) | Verwalten Figuren, Nummernschilder und Gruppenanzeigen in der 3D-Szene. |
+| [Steuerung.gd](UI/Steuerung.gd) und [Baukonfiguration.gd](UI/Baukonfiguration.gd) | Bauen die Bedienleiste und den Baumodusdialog auf. Die Bedienleiste zeigt die von der Bridge gemeldete Belegung an. |
+
+Die Bridge-Signale verbinden SimSharp mit der Godot-Szene. Ereignisse
+aktualisieren die Timeline, Zustandsmeldungen die Sitzung und die Bedienleiste.
+Im Offline-Modus folgt die Animation der tatsächlich erreichten Simulationszeit.
+
 ## Eine deklarative Layoutquelle
 
 Der Benutzer beschreibt die vollstaendige Praxis in

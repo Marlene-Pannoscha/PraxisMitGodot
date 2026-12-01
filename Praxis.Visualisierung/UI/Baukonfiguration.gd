@@ -45,12 +45,21 @@ func _ready() -> void:
 	theme = STIL.erstellen()
 	theme.default_font_size = 16
 
+	_inhalt_bauen()
+	_reset_abfrage_bauen()
+
+func _inhalt_bauen() -> void:
 	var inhalt := VBoxContainer.new()
 	inhalt.add_theme_constant_override("separation", 13)
 	add_child(inhalt)
 	var hinweis := Label.new()
 	hinweis.text = "Raum anklicken: seitliche Griffe ändern die Breite, freie obere/untere Griffe die Tiefe, Eckgriffe beides.\nDie Flurwand bleibt fest. Änderungen werden als 3D-Vorschau angezeigt und erst beim Übernehmen gespeichert."
 	inhalt.add_child(hinweis)
+	_arbeitsbereich_bauen(inhalt)
+	_aktionen_bauen(inhalt)
+	_fuss_bauen(inhalt)
+
+func _arbeitsbereich_bauen(inhalt: VBoxContainer) -> void:
 	var arbeitsbereich := HBoxContainer.new()
 	arbeitsbereich.add_theme_constant_override("separation", 18)
 	arbeitsbereich.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -66,6 +75,11 @@ func _ready() -> void:
 	eigenschaften.add_theme_constant_override("separation", 10)
 	arbeitsbereich.add_child(eigenschaften)
 
+	_raumauswahl_bauen(eigenschaften)
+	_raumfelder_bauen(eigenschaften)
+	_neuraum_masse_bauen(eigenschaften)
+
+func _raumauswahl_bauen(eigenschaften: VBoxContainer) -> void:
 	var auswahl_zeile := HBoxContainer.new()
 	eigenschaften.add_child(auswahl_zeile)
 	var auswahl_label := Label.new()
@@ -78,6 +92,7 @@ func _ready() -> void:
 	_auswahl_gestalten(raum_auswahl)
 	auswahl_zeile.add_child(raum_auswahl)
 
+func _raumfelder_bauen(eigenschaften: VBoxContainer) -> void:
 	var tabelle := GridContainer.new()
 	tabelle.columns = 2
 	tabelle.add_theme_constant_override("h_separation", 28)
@@ -95,6 +110,8 @@ func _ready() -> void:
 	tiefe_feld = _zahlen_feld(tabelle, "Tiefe", 1.0, 30.0, "", 0.01, "tiefe")
 	tiefe_feld.tooltip_text = "Gesamte Ausdehnung des Raums von hinten nach vorne."
 	name_feld.text_changed.connect(_eigenschaft_geaendert)
+
+func _neuraum_masse_bauen(eigenschaften: VBoxContainer) -> void:
 	# Eigene Eingaben fuer den naechsten Raum: Die oberen Felder bearbeiten weiterhin die Auswahl.
 	eigenschaften.add_child(HSeparator.new())
 	var neue_masse := HBoxContainer.new()
@@ -114,6 +131,7 @@ func _ready() -> void:
 	neue_tiefe_feld.tooltip_text = "Tiefe des neuen Raums in Metern."
 	neue_masse.add_child(neue_tiefe_feld)
 
+func _aktionen_bauen(inhalt: VBoxContainer) -> void:
 	inhalt.add_child(HSeparator.new())
 	var aktionen := HBoxContainer.new()
 	aktionen.add_theme_constant_override("separation", 10)
@@ -147,6 +165,7 @@ func _ready() -> void:
 	_button_gestalten(zuruecksetzen, "gefahr")
 	aktionen.add_child(zuruecksetzen)
 
+func _fuss_bauen(inhalt: VBoxContainer) -> void:
 	meldung = Label.new()
 	meldung.custom_minimum_size = Vector2(640, 58)
 	meldung.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -155,6 +174,7 @@ func _ready() -> void:
 	fuss.text = "Drag-and-drop-Raster: 0,5 m. Manuell eingegebene Meterwerte werden exakt und ohne Rundung übernommen.\nNeue Arzt- und Schwesternräume erhalten beim Übernehmen im Offline-Modus je eine zusätzliche Person."
 	inhalt.add_child(fuss)
 
+func _reset_abfrage_bauen() -> void:
 	reset_abfrage = ConfirmationDialog.new()
 	reset_abfrage.title = "Layout wirklich zurücksetzen?"
 	reset_abfrage.dialog_text = "Alle Änderungen am Layout werden gelöscht.\nMöchtest du wirklich das ursprüngliche Standardlayout wiederherstellen?"

@@ -3,14 +3,12 @@ extends Control
 # Originaler SimSharp-Kern, separate Godot-Darstellung.
 # Die Simulation entscheidet; diese Datei zeichnet und animiert.
 
-const SIMULATION_BRIDGE = preload("res://Anbindung/SimulationBridge.cs")
-const OFFLINE_BRIDGE = preload("res://Anbindung/OfflineSimulationBridge.cs")
-const TIMELINE = preload("res://Patienten/PatientenTimeline.gd")
-var timeline = TIMELINE.new()
-var oeffnungsdauer := SIMULATIONSENDE
+var sitzung := preload("res://Anbindung/Simulationssitzung.gd").new()
+var patientenereignisse := preload("res://Patienten/Patientenereignisse.gd").new()
+var patientendarstellung := preload("res://Patienten/Patientendarstellung.gd").new()
+var patientengruppen := preload("res://Patienten/Patientengruppen.gd").new()
+var timeline = patientenereignisse.timeline
 var fehler := false
-const SIMULATIONSENDE := 480.0
-const PATIENT_SCRIPT = preload("res://Patienten/Patient.gd")
 const PERSONAL_VERWALTUNG = preload("res://Personal/PersonalVerwaltung.gd")
 const PERSONAL_FENSTER = preload("res://UI/PersonalMatrix.gd")
 const BAU_FENSTER = preload("res://UI/Baukonfiguration.gd")
@@ -20,9 +18,6 @@ const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
 const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
 var layout_daten: Dictionary = KONFIGURATION.layout()
 const ANSICHT := Rect2(22, 110, 1236, 510)
-const GRUPPEN_MINDESTGROESSE := 6
-const GRUPPEN_ABSTAND := 2.2
-const GRUPPEN_UPDATE_INTERVALL := 0.2
 var kamera: Camera3D
 var kamera_winkel := 45.0
 var kamera_neigung := 48.0
@@ -33,16 +28,17 @@ var auswertung_button: Button
 var schnelllauf_button: Button
 var auswertungsfenster := preload("res://Auswertung/AuswertungsFenster.gd").new()
 var oeffnungsdauer_dialog := preload("res://UI/OeffnungsdauerDialog.gd").new()
-var nur_simulation := false
-var _lauf_begonnen := false
+var nur_simulation: bool:
+	get: return sitzung.nur_simulation
 
 
-var ereignisse: Array[Dictionary] = []
+var ereignisse: Array[Dictionary] = patientenereignisse.ereignisse
 var patienten: Dictionary = {} # PatientId -> Ereignis-Timeline
-var laufzeit := 0.0
-var laeuft := false
-var geschwindigkeit := 1.0
-var simulationsminuten_pro_sekunde := 8.0
+var laufzeit: float:
+	get: return sitzung.minute
+	set(wert): sitzung.minute = wert
+var laeuft: bool:
+	get: return sitzung.laeuft
 var status_label: Label
 var zeit_label: Label
 var speed_label: Label
@@ -50,25 +46,26 @@ var play_button: Button
 var speed_slider: HSlider
 var letzter_trace_status := ""
 var patienten_welt: Node3D
-var patienten_figuren: Dictionary = {}
-var gruppen_blasen: Array[Node3D] = []
-var gruppen_update_rest := 0.0
+var patienten_figuren: Dictionary = patientendarstellung.figuren
+var gruppen_blasen: Array[Node3D] = patientengruppen.blasen
 var zimmer_leuchten: Dictionary = {}
 var personal_figuren: Array[Node3D] = []
 var personal_plan: Array = []
 # Startvorlagen liefern Identitaet, Qualifikationen und Aussehen. Die aktive
 # personal_plan speichert Startplaetze; die aktuelle Arbeitsplatzreservierung verwaltet der Kern.
 var personal_vorlagen: Array = []
-var wiedergabe_ende := SIMULATIONSENDE
-var rezeption_plaetze: Dictionary = {}
-var simulation: Node
-var simulation_bereit := false
-var simulationslauf := 0
-var lauf_abgeschlossen := false
-var live_ereignisse := 0
+var simulation: Node:
+	get: return sitzung.bridge
+var simulation_bereit: bool:
+	get: return sitzung.bereit
+var simulationslauf: int:
+	get: return sitzung.lauf
+var live_ereignisse: int:
+	get: return sitzung.ereigniszahl
 var reset_button: Button
 var modus_auswahl: OptionButton
-var offline_modus := true
+var offline_modus: bool:
+	get: return sitzung.offline
 var personal_button: Button
 var personal_fenster: ConfirmationDialog
 var bau_fenster: ConfirmationDialog
@@ -78,14 +75,6 @@ var layout_knoten: Array[Node3D] = []
 var baumodus := false
 var ausgewaehlter_raum := -1
 var raum_ziehen := false
-var bau_status: Label
-var bau_panel: Control
-var bau_name: LineEdit
-var bau_x: SpinBox
-var bau_z: SpinBox
-var bau_breite: SpinBox
-var bau_tiefe: SpinBox
-var bau_eingaben_werden_gesetzt := false
 var praxis_3d: Node3D
 var bau_vorschau_daten: Dictionary = {}
 var bau_vorschau_geplant := false
@@ -120,31 +109,19 @@ func _modus_wechseln(index: int) -> void:
 	_auswertung_zuruecksetzen()
 	schnelllauf_button.disabled = true
 	oeffnungsdauer_dialog.hide()
-	nur_simulation = false
-	_lauf_begonnen = false
-	offline_modus = index == 0
-	simulation_bereit = false
 	fehler = false
 	personal_fenster.hide()
-	personal_button.disabled = not offline_modus
 	_entferne_personal()
-	if is_instance_valid(simulation):
-		simulation.queue_free()
-	ereignisse.clear()
-	_uebernehme_darstellungsplan([])
-	simulationslauf = 0
-	laufzeit = 0.0
-	laeuft = false
-	live_ereignisse = 0
-	simulation = OFFLINE_BRIDGE.new() if offline_modus else SIMULATION_BRIDGE.new()
+	_patienten_zuruecksetzen()
+	letzter_trace_status = "0 Patienten im Original-Darstellungsplan. Bereit."
+	_aktualisiere_status()
+	sitzung.modus_wechseln(index == 0, _simulation_zustand, _simulation_ereignis)
+	personal_button.disabled = not offline_modus
 	add_child(simulation)
 	if offline_modus and simulation.has_method("LayoutKonfigurationSetzen"):
 		simulation.LayoutKonfigurationSetzen(maxi(1, praxis_layout.anzahl("Arzt")),
 			maxi(1, praxis_layout.anzahl("Schwester")), maxi(1, praxis_layout.anzahl("Rezeption")),
 			praxis_layout.flaeche("Arzt"), praxis_layout.flaeche("Schwester"), praxis_layout.flaeche("Wartezimmer"))
-	simulation.ZustandGeaendert.connect(_simulation_zustand)
-	# Verbindung vom C#-Kern zur Darstellung: Jede Patientenmeldung landet im Handler unten.
-	simulation.EreignisAufgetreten.connect(_simulation_ereignis)
 	var ladefehler: String = simulation.Laden()
 	if offline_modus:
 		personal_button.disabled = simulation.PersonalStandardwerteLesen().is_empty()
@@ -162,28 +139,16 @@ func _modus_wechseln(index: int) -> void:
 		return
 	play_button.disabled = false
 	reset_button.disabled = false
-	simulation_bereit = true
+	sitzung.bereit = true
 	simulation.Initialisieren()
 	_aktualisiere_patienten(0.0)
 
 func _process(delta: float) -> void:
 	if nur_simulation:
 		return
-	var zeit_vorher := laufzeit
-	if simulation_bereit:
-		simulation.Fortschalten(delta)
-	# Im Offline-Modus leitet sich auch die Animationsfortschaltung ausschließlich
-	# aus der tatsächlich erreichten zentralen Simulationszeit ab.
-	var animations_delta := 0.0
-	if offline_modus:
-		animations_delta = maxf(0.0, laufzeit - zeit_vorher) / simulationsminuten_pro_sekunde
-	elif laeuft:
-		animations_delta = delta * geschwindigkeit
+	var animations_delta := sitzung.fortschalten(delta)
 	_aktualisiere_patienten(animations_delta)
-	gruppen_update_rest -= delta
-	if gruppen_update_rest <= 0.0:
-		gruppen_update_rest = GRUPPEN_UPDATE_INTERVALL
-		_aktualisiere_gruppenblasen()
+	patientengruppen.fortschalten(delta, patienten_figuren, patienten_welt)
 	for figur in personal_figuren:
 		figur.aktualisieren(animations_delta)
 	_aktualisiere_personalzustand()
@@ -394,7 +359,7 @@ func _personal_uebernehmen(anzahlen: Dictionary, personen: Array = []) -> String
 	_entferne_personal()
 	_personalplan_anwenden(plan["plaetze"])
 	fehler = false
-	simulation_bereit = true
+	sitzung.bereit = true
 	play_button.disabled = false
 	reset_button.disabled = false
 	# Initialisieren setzt Timeline und Patienten gemeinsam mit der Kernuhr zurueck.
@@ -480,7 +445,7 @@ func _input(event: InputEvent) -> void:
 	if not is_instance_valid(kamera):
 		return
 	if event is InputEventMouseButton:
-		if baumodus and event.button_index == MOUSE_BUTTON_LEFT and ANSICHT.has_point(event.position) and (not is_instance_valid(bau_panel) or not bau_panel.get_global_rect().has_point(event.position)):
+		if baumodus and event.button_index == MOUSE_BUTTON_LEFT and ANSICHT.has_point(event.position):
 			if event.pressed:
 				ausgewaehlter_raum = _raum_an_position(_maus_auf_boden(event.position))
 				raum_ziehen = ausgewaehlter_raum >= 0
@@ -568,41 +533,6 @@ func _layout_anzeigen() -> void:
 		knoten.add_child(label)
 		layout_welt.add_child(knoten)
 		layout_knoten.append(knoten)
-	if is_instance_valid(bau_status):
-		bau_status.text = "Raster 0,5 m | %d Räume%s" % [praxis_layout.raeume.size(),
-			(" | Auswahl: " + String(praxis_layout.raeume[ausgewaehlter_raum]["typ"])) if ausgewaehlter_raum >= 0 else ""]
-	_bau_inspektor_aktualisieren()
-
-func _bau_inspektor_aktualisieren() -> void:
-	if not is_instance_valid(bau_name):
-		return
-	bau_eingaben_werden_gesetzt = true
-	var aktiv: bool = ausgewaehlter_raum >= 0 and ausgewaehlter_raum < praxis_layout.raeume.size()
-	for feld in [bau_name, bau_x, bau_z, bau_breite, bau_tiefe]:
-		feld.editable = aktiv
-	if aktiv:
-		var raum: Dictionary = praxis_layout.raeume[ausgewaehlter_raum]
-		var position := praxis_layout.position(ausgewaehlter_raum)
-		var groesse := praxis_layout.groesse(ausgewaehlter_raum)
-		bau_name.text = String(raum.get("name", raum["id"]))
-		bau_x.value = position.x
-		bau_z.value = position.y
-		bau_breite.value = groesse.x
-		bau_tiefe.value = groesse.y
-	else:
-		bau_name.text = "Raum in der Praxis anklicken"
-	bau_eingaben_werden_gesetzt = false
-
-func _bau_raumdaten_geaendert(_wert = null) -> void:
-	if bau_eingaben_werden_gesetzt or ausgewaehlter_raum < 0:
-		return
-	praxis_layout.verschieben(ausgewaehlter_raum, Vector2(bau_x.value, bau_z.value))
-	praxis_layout.groesse_setzen(ausgewaehlter_raum, Vector2(bau_breite.value, bau_tiefe.value))
-	var name_text := bau_name.text.strip_edges()
-	if not name_text.is_empty():
-		praxis_layout.raeume[ausgewaehlter_raum]["name"] = name_text
-	_praxis_vorschau_aktualisieren()
-	_layout_anzeigen()
 
 func _praxis_vorschau_aktualisieren() -> void:
 	layout_daten = praxis_layout.daten
@@ -616,137 +546,12 @@ func _kamera_zuruecksetzen() -> void:
 	kamera_zoom = 22.0
 	_kamera_aktualisieren()
 
-func _grundriss_zu_3d(punkt: Vector2) -> Vector3:
-	# Die Timeline verwendet jetzt die X-/Z-Meterkoordinaten der 3D-Praxis.
-	return Vector3(punkt.x, 0.06, punkt.y)
-
 func _aktualisiere_patienten(delta: float) -> void:
-	# Pro sichtbarer Patient-ID aus der Timeline eine Figur erzeugen und spaeter aktualisieren.
-	# Haeufigere Ankuenfte im Kern liefern dadurch automatisch mehr eintretende Figuren.
-	for patient_id in patienten.keys():
-		var info := _position_patient(patient_id)
-		var sichtbar: bool = not info.is_empty() and not info.get("ausgetreten", true)
-		if not patienten_figuren.has(patient_id):
-			if not sichtbar:
-				continue
-			var figur := Node3D.new()
-			figur.set_script(PATIENT_SCRIPT)
-			figur.warteplaetze = layout_daten.get("warteplaetze", [])
-			patienten_welt.add_child(figur)
-			patienten_figuren[patient_id] = figur
-			var nummer := Label3D.new()
-			nummer.text = str(patient_id)
-			nummer.position.y = 2.1
-			nummer.font_size = 40
-			nummer.pixel_size = 0.014
-			nummer.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-			nummer.no_depth_test = true
-			figur.add_child(nummer)
-		var figur: Node3D = patienten_figuren[patient_id]
-		figur.visible = sichtbar
-		if not sichtbar:
-			figur.queue_free()
-			patienten_figuren.erase(patient_id)
-			continue
-		if sichtbar:
-			var punkt: Vector2 = info["position"]
-			var richtung: Vector2 = info.get("richtung", Vector2.ZERO)
-			figur.aktualisieren(_grundriss_zu_3d(punkt), Vector3(richtung.x, 0, richtung.y), delta, String(info["station"]))
+	patientendarstellung.aktualisieren(timeline, laufzeit, delta, patienten_welt, layout_daten.get("warteplaetze", []))
 	_aktualisiere_zimmerleuchten()
 
 func _aktualisiere_gruppenblasen() -> void:
-	var figuren: Array[Node3D] = []
-	for figur in patienten_figuren.values():
-		if is_instance_valid(figur) and figur.visible:
-			figuren.append(figur)
-	var eltern: Array[int] = []
-	for index in figuren.size():
-		eltern.append(index)
-	var abstand_quadrat := GRUPPEN_ABSTAND * GRUPPEN_ABSTAND
-	for links in figuren.size():
-		for rechts in range(links + 1, figuren.size()):
-			var a := Vector2(figuren[links].position.x, figuren[links].position.z)
-			var b := Vector2(figuren[rechts].position.x, figuren[rechts].position.z)
-			if a.distance_squared_to(b) <= abstand_quadrat:
-				_gruppen_vereinigen(eltern, links, rechts)
-	var gruppen := {}
-	for index in figuren.size():
-		var wurzel := _gruppen_wurzel(eltern, index)
-		if not gruppen.has(wurzel):
-			gruppen[wurzel] = []
-		gruppen[wurzel].append(index)
-	var sichtbare_gruppen: Array[Dictionary] = []
-	for gruppe in gruppen.values():
-		if gruppe.size() < GRUPPEN_MINDESTGROESSE:
-			continue
-		var mitte := Vector3.ZERO
-		for index in gruppe:
-			mitte += figuren[index].position
-		mitte /= float(gruppe.size())
-		sichtbare_gruppen.append({"anzahl": gruppe.size(), "position": mitte})
-	sichtbare_gruppen.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
-		return a["position"].z < b["position"].z)
-	for index in sichtbare_gruppen.size():
-		var daten: Dictionary = sichtbare_gruppen[index]
-		var position: Vector3 = daten["position"] + Vector3(0, 3.2, 0)
-		for vorher in index:
-			var andere: Vector3 = sichtbare_gruppen[vorher]["position"] + Vector3(0, 3.2, 0)
-			if Vector2(position.x, position.z).distance_to(Vector2(andere.x, andere.z)) < 3.2:
-				position.y += 0.8
-		var blase := _gruppenblase(index)
-		blase.position = position
-		blase.visible = true
-		var label := blase.get_node("Anzahl") as Label3D
-		label.text = "%d Personen" % int(daten["anzahl"])
-	for index in range(sichtbare_gruppen.size(), gruppen_blasen.size()):
-		gruppen_blasen[index].visible = false
-
-func _gruppen_wurzel(eltern: Array[int], index: int) -> int:
-	while eltern[index] != index:
-		eltern[index] = eltern[eltern[index]]
-		index = eltern[index]
-	return index
-
-func _gruppen_vereinigen(eltern: Array[int], links: int, rechts: int) -> void:
-	var links_wurzel := _gruppen_wurzel(eltern, links)
-	var rechts_wurzel := _gruppen_wurzel(eltern, rechts)
-	if links_wurzel != rechts_wurzel:
-		eltern[rechts_wurzel] = links_wurzel
-
-func _gruppenblase(index: int) -> Node3D:
-	if index < gruppen_blasen.size():
-		return gruppen_blasen[index]
-	var blase := Node3D.new()
-	blase.name = "Personengruppe%d" % index
-	var hintergrund := MeshInstance3D.new()
-	var flaeche := QuadMesh.new()
-	flaeche.size = Vector2(3.4, 1.0)
-	var material := StandardMaterial3D.new()
-	material.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	material.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	material.billboard_mode = BaseMaterial3D.BILLBOARD_ENABLED
-	material.no_depth_test = true
-	material.albedo_color = Color(0.05, 0.25, 0.43, 0.82)
-	material.render_priority = 0
-	flaeche.material = material
-	hintergrund.mesh = flaeche
-	hintergrund.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	blase.add_child(hintergrund)
-	var label := Label3D.new()
-	label.name = "Anzahl"
-	label.position = Vector3(0, 0, 0.06)
-	label.font_size = 52
-	label.pixel_size = 0.013
-	label.modulate = Color.WHITE
-	label.outline_modulate = Color(0.02, 0.08, 0.13, 1.0)
-	label.outline_size = 12
-	label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	label.no_depth_test = true
-	label.render_priority = 10
-	blase.add_child(label)
-	patienten_welt.add_child(blase)
-	gruppen_blasen.append(blase)
-	return blase
+	patientengruppen.aktualisieren(patienten_figuren, patienten_welt)
 
 func _baue_steuerung() -> void:
 	STEUERUNG.bauen(self)
@@ -828,70 +633,30 @@ func _bau_dialog_zurueckgesetzt(standard_json: String) -> void:
 	# Moebel, Personal, Tueren, Leuchten und Wege den gespeicherten Stand nutzen.
 	get_tree().call_deferred("reload_current_scene")
 
-func _raum_hinzufuegen(typ: String) -> void:
-	var versatz := Vector2((praxis_layout.raeume.size() % 5) * 1.0 - 2.0,
-		(praxis_layout.raeume.size() % 3) * 1.0 - 1.0)
-	praxis_layout.hinzufuegen(typ, versatz)
-	ausgewaehlter_raum = praxis_layout.raeume.size() - 1
-	_praxis_vorschau_aktualisieren()
-	_layout_anzeigen()
-
-func _raum_entfernen() -> void:
-	if ausgewaehlter_raum < 0:
-		bau_status.text = "Bitte zuerst einen Raum anklicken."
-		return
-	praxis_layout.entfernen(ausgewaehlter_raum)
-	ausgewaehlter_raum = -1
-	_praxis_vorschau_aktualisieren()
-	_layout_anzeigen()
-
-func _layout_speichern() -> void:
-	if praxis_layout.anzahl("Arzt") < 1 or praxis_layout.anzahl("Schwester") < 1 or praxis_layout.anzahl("Rezeption") < 1 or praxis_layout.anzahl("Wartezimmer") < 1:
-		bau_status.text = "Mindestens je ein Raumtyp wird benötigt."
-		return
-	var fehler_text: String = praxis_layout.speichern()
-	if not fehler_text.is_empty():
-		bau_status.text = fehler_text
-		return
-	bau_status.text = "Gespeichert. Praxis wird aus der JSON-Konfiguration neu aufgebaut."
-	get_tree().reload_current_scene()
-
-func _uebernehme_darstellungsplan(plan: Array) -> void:
-	var zugeordneter_plan: Array = []
-	for ereignis in plan:
-		zugeordneter_plan.append(_ereignis_mit_layoutziel(ereignis))
-	timeline.laden(zugeordneter_plan)
+func _patienten_zuruecksetzen() -> void:
+	patientenereignisse.zuruecksetzen()
 	patienten = timeline.patienten
-	for figur in patienten_figuren.values():
-		figur.queue_free()
-	patienten_figuren.clear()
-	letzter_trace_status = "%d Patienten im Original-Darstellungsplan. Bereit." % patienten.size()
-	_aktualisiere_status()
+	patientendarstellung.zuruecksetzen()
 
 func _wiedergabe_angefordert() -> void:
 	if not simulation_bereit:
 		return
-	if offline_modus and not laeuft and (not _lauf_begonnen or lauf_abgeschlossen):
-		oeffnungsdauer_dialog.oeffnen(oeffnungsdauer / 60.0, false)
+	if sitzung.braucht_oeffnungsdauer():
+		oeffnungsdauer_dialog.oeffnen(sitzung.oeffnungsdauer / 60.0, false)
 		return
 	_start_pause()
 
 func _start_pause() -> void:
-	if not simulation_bereit:
-		return
-	if laeuft:
-		simulation.Pausieren()
-	else:
-		simulation.Starten()
+	sitzung.wiedergabe_umschalten()
 
 func _nur_simulation_starten() -> void:
 	if offline_modus and simulation_bereit:
-		oeffnungsdauer_dialog.oeffnen(oeffnungsdauer / 60.0, true)
+		oeffnungsdauer_dialog.oeffnen(sitzung.oeffnungsdauer / 60.0, true)
 
 func _neuen_lauf_starten(stunden: float, schnell: bool) -> void:
 	if not offline_modus or not simulation_bereit:
 		return
-	var meldung: String = simulation.NeuenLaufStarten(stunden, schnell)
+	var meldung := sitzung.neuen_lauf_starten(stunden, schnell)
 	if not meldung.is_empty():
 		oeffnungsdauer_dialog.fehler_anzeigen(meldung)
 		return
@@ -904,46 +669,20 @@ func _auswertung_zuruecksetzen() -> void:
 	auswertung_button.disabled = true
 
 func _reset_simulation() -> void:
-	if simulation_bereit:
-		simulation.Zuruecksetzen()
+	sitzung.zuruecksetzen()
 
 func _geschwindigkeit_geaendert(wert: float) -> void:
-	if simulation_bereit:
-		simulation.GeschwindigkeitSetzen(wert)
+	sitzung.geschwindigkeit_setzen(wert)
 
 func _simulation_zustand(zustand: Dictionary) -> void:
-	var neuer_lauf := int(zustand["lauf"])
-	if neuer_lauf != simulationslauf:
+	if sitzung.zustand_uebernehmen(zustand):
 		_auswertung_zuruecksetzen()
-		_lauf_begonnen = false
-		simulationslauf = neuer_lauf
-		ereignisse.clear()
-		timeline.laden(ereignisse)
-		patienten = timeline.patienten
-		for figur in patienten_figuren.values():
-			figur.queue_free()
-		patienten_figuren.clear()
-	laufzeit = float(zustand["zeit"])
+		_patienten_zuruecksetzen()
 	_aktualisiere_personalzustand()
-	geschwindigkeit = float(zustand["geschwindigkeit"])
-	laeuft = bool(zustand["laeuft"])
-	_lauf_begonnen = _lauf_begonnen or laeuft
-	nur_simulation = bool(zustand.get("nurSimulation", false))
-	lauf_abgeschlossen = bool(zustand["abgeschlossen"])
-	if lauf_abgeschlossen and auswertung_button.disabled:
-		auswertungsfenster.aktualisieren(simulationslauf, simulation.StationsberichtLesen())
-		auswertung_button.disabled = false
-	schnelllauf_button.disabled = not (simulation_bereit and offline_modus)
-	var belegung: Dictionary = zustand["belegung"]
-	statistik_label.text = "In der Praxis: %d   |   im Wartebereich: %d   |   in Bedienung: %d" % [
-		belegung["in_praxis"], belegung["wartend"], belegung["in_bedienung"]]
-	live_ereignisse = int(zustand["ereigniszahl"])
-	wiedergabe_ende = float(zustand["dauer"])
-	oeffnungsdauer = float(zustand["oeffnungsdauer"])
-	simulationsminuten_pro_sekunde = float(zustand.get("minutenProSekunde", simulationsminuten_pro_sekunde))
-	speed_slider.set_value_no_signal(geschwindigkeit)
-	speed_label.text = "Geschwindigkeit: %.2fx" % geschwindigkeit
-	play_button.text = ("Pause" if offline_modus else "Stop") if laeuft else "Start"
+	_aktualisiere_auswertung()
+	STEUERUNG.wiedergabe_anzeigen(speed_slider, speed_label, play_button,
+		sitzung.geschwindigkeit, offline_modus, laeuft)
+	STEUERUNG.belegung_anzeigen(statistik_label, zustand["belegung"])
 	letzter_trace_status = "%s: %d Patienten, %d Ereignisse. %s" % ["Offline" if offline_modus else "WebSocket", patienten.size(), live_ereignisse, String(zustand.get("status", ""))]
 	if nur_simulation:
 		letzter_trace_status = "%s · %d Ereignisse ausgewertet." % [String(zustand["status"]), live_ereignisse]
@@ -952,50 +691,25 @@ func _simulation_zustand(zustand: Dictionary) -> void:
 	if not laeuft:
 		_aktualisiere_patienten(0.0)
 
+func _aktualisiere_auswertung() -> void:
+	if sitzung.abgeschlossen and auswertung_button.disabled:
+		auswertungsfenster.aktualisieren(simulationslauf, simulation.StationsberichtLesen())
+		auswertung_button.disabled = false
+	schnelllauf_button.disabled = not (simulation_bereit and offline_modus)
+
 func _simulation_ereignis(ereignis: Dictionary) -> void:
-	# Ereigniskette: SimulationsDaten.LogEvent -> C#-Bridge -> dieses Signal -> Timeline -> Figur.
-	# PatientenTimeline wertet "betritt_klinik" aus; sie berechnet keine eigenen Ankunftszeiten.
-	var zugeordnet := _ereignis_mit_layoutziel(ereignis)
-	ereignisse.append(zugeordnet)
-	# Nur bereits vom Kern erzeugte Ereignisse werden dargestellt.
-	timeline.ereignis_hinzufuegen(zugeordnet)
+	patientenereignisse.erfassen(ereignis, layout_daten)
 	patienten = timeline.patienten
 	_aktualisiere_patienten(0.0)
 
-# Im neuen Ablauf hat der Kern den Arbeitsplatz bereits verbindlich ausgewaehlt.
-# Diese ID deshalb vor der aelteren numerischen Arzt-/Schwester-Zuordnung verwenden,
-# damit Patient und Personal trotz Rollenwechsel dasselbe Ziel ansteuern.
 func _ereignis_mit_layoutziel(ereignis: Dictionary) -> Dictionary:
-	var ergebnis: Dictionary = ereignis.duplicate(true)
-	if not String(ergebnis.get("arbeitsplatzId", "")).is_empty():
-		for platz in layout_daten["arbeitsplaetze"]:
-			if String(platz["id"]) == String(ergebnis["arbeitsplatzId"]):
-				ergebnis["raumId"] = String(platz["raum_id"])
-				break
-		return ergebnis
-	var rolle := ""
-	var personal_nummer := 0
-	if int(ergebnis.get("arztId", 0)) > 0:
-		rolle = "Arzt"
-		personal_nummer = int(ergebnis["arztId"])
-	elif int(ergebnis.get("schwesterId", 0)) > 0:
-		rolle = "Schwester"
-		personal_nummer = int(ergebnis["schwesterId"])
-	if rolle.is_empty():
-		return ergebnis
-	var arbeitsplatz: Dictionary = timeline.arbeitsplatz_fuer_personal(rolle, personal_nummer)
-	if not arbeitsplatz.is_empty():
-		ergebnis["arbeitsplatzId"] = String(arbeitsplatz["id"])
-		ergebnis["raumId"] = String(arbeitsplatz["raum_id"])
-	return ergebnis
+	return patientenereignisse.mit_layoutziel(ereignis, layout_daten)
 
 func _aktualisiere_status() -> void:
-	var sekunden := int(laufzeit * 60.0)
-	var praxis_sekunden := sekunden + 8 * 3600
-	zeit_label.text = "Simulation: %02d:%02d:%02d | Praxis: %02d:%02d:%02d" % [sekunden / 3600, (sekunden / 60) % 60, sekunden % 60, (praxis_sekunden / 3600) % 24, (praxis_sekunden / 60) % 60, praxis_sekunden % 60]
+	STEUERUNG.uhr_anzeigen(zeit_label, laufzeit)
 	status_label.text = letzter_trace_status
-	if laufzeit > oeffnungsdauer and laufzeit < wiedergabe_ende:
-		status_label.text = letzter_trace_status + " Ankunftszeitraum beendet; Nachlauf läuft."
+	if laufzeit > sitzung.oeffnungsdauer and laufzeit < sitzung.laufdauer:
+		status_label.text += " Ankunftszeitraum beendet; Nachlauf läuft."
 
 func _position_patient(patient_id: String) -> Dictionary:
 	return timeline.zustand(patient_id, laufzeit)

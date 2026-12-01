@@ -118,3 +118,22 @@ static func _karte(haupt: Control, bereich: Rect2) -> void:
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	panel.add_theme_stylebox_override("panel", STIL.flaeche("#ffffff", "#d6e2eb"))
 	haupt.add_child(panel)
+
+static func wiedergabe_anzeigen(regler: HSlider, tempo: Label, start: Button,
+		geschwindigkeit: float, offline: bool, laeuft: bool) -> void:
+	regler.set_value_no_signal(geschwindigkeit)
+	tempo.text = "Geschwindigkeit: %.2fx" % geschwindigkeit
+	start.text = ("Pause" if offline else "Stop") if laeuft else "Start"
+
+static func belegung_anzeigen(label: Label, belegung: Dictionary) -> void:
+	label.text = "In der Praxis: %d   |   im Wartebereich: %d   |   in Bedienung: %d" % [
+		belegung["in_praxis"], belegung["wartend"], belegung["in_bedienung"]]
+
+static func uhr_anzeigen(label: Label, minute: float) -> void:
+	var sekunden := int(minute * 60.0)
+	var praxis_sekunden := (sekunden + 8 * 3600) % (24 * 3600)
+	label.text = "Simulation: %s | Praxis: %s" % [_uhrzeit(sekunden), _uhrzeit(praxis_sekunden)]
+
+static func _uhrzeit(sekunden: int) -> String:
+	@warning_ignore("integer_division")
+	return "%02d:%02d:%02d" % [sekunden / 3600, (sekunden / 60) % 60, sekunden % 60]
