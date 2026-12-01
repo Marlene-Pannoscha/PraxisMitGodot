@@ -6,7 +6,6 @@ const STANDARD_DATEI := "res://praxis-layout-standard.json"
 const DATEINAME := "praxis-layout.json"
 const TYPEN := ["Arzt", "Schwester", "Wartezimmer", "Rezeption", "Flur"]
 const EDITIERBARE_TYPEN := ["Arzt", "Schwester", "Wartezimmer", "Rezeption"]
-const LAYOUT_PRUEFUNG = preload("res://Layout/LayoutPruefung.gd")
 const RAUM_WEGE := preload("res://Raum3D/RaumWege.gd")
 var daten: Dictionary = {}
 var raeume: Array = []
@@ -81,7 +80,95 @@ func konfigurationspfad() -> String:
 	return OS.get_executable_path().get_base_dir().path_join(DATEINAME)
 
 func validieren() -> PackedStringArray:
-	return LAYOUT_PRUEFUNG.pruefe_daten(daten, TYPEN)
+	var fehler := PackedStringArray()
+	if int(daten.get("schema_version", 0)) != 2:
+		fehler.append("schema_version muss 2 sein")
+	for feld in ["boden", "raeume", "tueren", "waende", "stationen", "beschriftungen", "arbeitsplaetze", "warteplaetze", "ausstattung", "statusleuchten"]:
+		if not daten.has(feld):
+			fehler.append("Pflichtfeld fehlt: " + feld)
+	if not fehler.is_empty():
+		return fehler
+	var ids := {}
+	for raum in daten["raeume"]:
+		var id := String(raum.get("id", ""))
+		if id.is_empty() or ids.has(id):
+			fehler.append("Fehlende oder doppelte Raum-ID: " + id)
+		ids[id] = true
+		if String(raum.get("typ", "")) not in TYPEN:
+			fehler.append("Unbekannter Raumtyp in " + id)
+		if not _zahlen(raum.get("position", []), 3) or not _positive_groesse(raum.get("groesse", [])):
+			fehler.append("Ungueltige Position oder Groesse in " + id)
+		if raum.has("grundriss"):
+			var polygon: Array = raum["grundriss"]
+			if polygon.size() < 3 or polygon.any(func(p): return not _zahlen(p, 2)):
+				fehler.append("Ungueltiger polygonaler Grundriss in " + id)
+			else:
+				var polygon_punkte := PackedVector2Array()
+				for punkt in polygon:
+					polygon_punkte.append(Vector2(float(punkt[0]), float(punkt[1])))
+				if Geometry2D.triangulate_polygon(polygon_punkte).is_empty():
+					fehler.append("Polygon kann nicht als Raumflaeche erzeugt werden: " + id)
+	for gruppe in ["arbeitsplaetze", "warteplaetze", "ausstattung", "statusleuchten"]:
+		var gruppen_ids := {}
+		for eintrag in daten[gruppe]:
+			var id := String(eintrag.get("id", ""))
+			if id.is_empty() or gruppen_ids.has(id):
+				fehler.append("Fehlende oder doppelte ID in " + gruppe + ": " + id)
+			gruppen_ids[id] = true
+			if not ids.has(String(eintrag.get("raum_id", ""))):
+				fehler.append("Unbekannte Raum-ID in %s: %s" % [gruppe, id])
+			if not _zahlen(eintrag.get("position", []), 2):
+				fehler.append("Ungueltige Position in %s: %s" % [gruppe, id])
+			if gruppe == "arbeitsplaetze" and String(eintrag.get("qualifikation", "")) not in ["Arzt", "Schwester", "Rezeption"]:
+				fehler.append("Ungueltige Arbeitsplatzqualifikation: " + id)
+			if gruppe == "arbeitsplaetze" and eintrag.has("patienten_position") and not _zahlen(eintrag["patienten_position"], 2):
+				fehler.append("Ungueltige Patientenposition am Arbeitsplatz: " + id)
+			if gruppe == "ausstattung" and String(eintrag.get("typ", "")) not in ["box", "stuhl", "tisch", "liege"]:
+				fehler.append("Unbekannter Ausstattungstyp: " + id)
+			if gruppe == "ausstattung" and String(eintrag.get("typ", "")) == "box" and (not _zahlen(eintrag.get("groesse", []), 3) or not eintrag.has("farbe")):
+				fehler.append("Box-Ausstattung braucht groesse und farbe: " + id)
+	var tuer_ids := {}
+	for tuer in daten["tueren"]:
+		var id := String(tuer.get("id", ""))
+		if id.is_empty() or tuer_ids.has(id):
+			fehler.append("Fehlende oder doppelte Tuer-ID: " + id)
+		tuer_ids[id] = true
+		if not _zahlen(tuer.get("position", []), 2) or float(tuer.get("breite", 0)) <= 0:
+			fehler.append("Ungueltige Tuer: " + id)
+		for raum_id in tuer.get("verbindung", []):
+			if raum_id != "Draussen" and not ids.has(String(raum_id)):
+				fehler.append("Tuer %s verweist auf unbekannten Raum %s" % [id, raum_id])
+	for wand in daten["waende"]:
+		if not _zahlen(wand.get("von", []), 2) or not _zahlen(wand.get("bis", []), 2):
+			fehler.append("Ungueltige Wand: " + String(wand.get("id", "")))
+		for tuer_id in wand.get("tueren", []):
+			if not tuer_ids.has(String(tuer_id)):
+				fehler.append("Wand verweist auf unbekannte Tuer: " + String(tuer_id))
+	var referenzen := {"arbeitsplaetze": {}, "warteplaetze": {}, "ausstattung": {}, "statusleuchten": {}}
+	for gruppe in referenzen:
+		for eintrag in daten[gruppe]:
+			referenzen[gruppe][String(eintrag["id"])] = eintrag
+	for raum in daten["raeume"]:
+		for tuer_id in raum.get("tueren", []):
+			if not tuer_ids.has(String(tuer_id)) or raum["id"] not in tuer_ids_daten(daten["tueren"], String(tuer_id)).get("verbindung", []):
+				fehler.append("Ungueltiger Tuerverweis in Raum " + String(raum["id"]))
+		for gruppe in referenzen:
+			for objekt_id in raum.get(gruppe, []):
+				if not referenzen[gruppe].has(String(objekt_id)) or String(referenzen[gruppe][String(objekt_id)].get("raum_id", "")) != String(raum["id"]):
+					fehler.append("Ungueltiger %s-Verweis in Raum %s: %s" % [gruppe, raum["id"], objekt_id])
+	for id in daten["stationen"]:
+		if not _zahlen(daten["stationen"][id], 2):
+			fehler.append("Ungueltige Stationsposition: " + String(id))
+	for beschriftung in daten["beschriftungen"]:
+		if not beschriftung.has("text") or not _zahlen(beschriftung.get("position", []), 3):
+			fehler.append("Ungueltige Beschriftung: " + String(beschriftung.get("id", "")))
+	return fehler
+
+func tuer_ids_daten(tueren: Array, id: String) -> Dictionary:
+	for tuer in tueren:
+		if String(tuer.get("id", "")) == id:
+			return tuer
+	return {}
 
 func hinzufuegen(typ: String, position := Vector2.ZERO, form := "Rechteck", neue_groesse := Vector2(4, 4), auf_raster := true) -> Dictionary:
 	if typ not in EDITIERBARE_TYPEN:
@@ -321,6 +408,11 @@ func _polygon_flaeche(polygon: PackedVector2Array) -> float:
 func _raum_rechteck(index: int) -> Rect2:
 	return Rect2(position(index) - groesse(index) / 2.0, groesse(index))
 
+func _anschluss_finden(kandidat: Rect2, ignorieren := -1) -> Dictionary:
+	var polygon := PackedVector2Array([kandidat.position, Vector2(kandidat.end.x, kandidat.position.y),
+		kandidat.end, Vector2(kandidat.position.x, kandidat.end.y)])
+	return _anschluss_finden_polygon(polygon, ignorieren)
+
 func _anschluss_finden_polygon(kandidat: PackedVector2Array, ignorieren := -1) -> Dictionary:
 	var beste := {}
 	var bester_abstand := INF
@@ -388,6 +480,47 @@ func _polygon_grenzen(polygon: PackedVector2Array) -> Rect2:
 		max_punkt.x = maxf(max_punkt.x, punkt.x)
 		max_punkt.y = maxf(max_punkt.y, punkt.y)
 	return Rect2(min_punkt, max_punkt - min_punkt)
+
+func _gemeinsame_kante(a: Rect2, b: Rect2) -> Dictionary:
+	const TOLERANZ := 0.35
+	var x_ueberlappung := minf(a.end.x, b.end.x) - maxf(a.position.x, b.position.x)
+	var y_ueberlappung := minf(a.end.y, b.end.y) - maxf(a.position.y, b.position.y)
+	var kandidaten := [
+		{"seite": "links", "abstand": absf(a.position.x - b.end.x), "ueberlappung": y_ueberlappung},
+		{"seite": "rechts", "abstand": absf(a.end.x - b.position.x), "ueberlappung": y_ueberlappung},
+		{"seite": "hinten", "abstand": absf(a.position.y - b.end.y), "ueberlappung": x_ueberlappung},
+		{"seite": "vorne", "abstand": absf(a.end.y - b.position.y), "ueberlappung": x_ueberlappung}
+	]
+	var beste := {}
+	for kandidat in kandidaten:
+		if float(kandidat["abstand"]) <= TOLERANZ and float(kandidat["ueberlappung"]) >= 1.5:
+			if beste.is_empty() or float(kandidat["abstand"]) < float(beste["abstand"]):
+				beste = kandidat
+	return beste
+
+func _erreichbare_raum_ids(ignorieren := -1) -> Dictionary:
+	var erreichbar := {}
+	for index in raeume.size():
+		if index != ignorieren and String(raeume[index].get("typ", "")) == "Flur":
+			erreichbar[String(raeume[index]["id"])] = true
+	var geaendert := true
+	while geaendert:
+		geaendert = false
+		for tuer in daten["tueren"]:
+			var verbindung: Array = tuer.get("verbindung", [])
+			if verbindung.size() < 2:
+				continue
+			var a := String(verbindung[0])
+			var b := String(verbindung[1])
+			if _raum_index(a) == ignorieren or _raum_index(b) == ignorieren:
+				continue
+			if erreichbar.has(a) and not erreichbar.has(b) and b != "Draussen":
+				erreichbar[b] = true
+				geaendert = true
+			elif erreichbar.has(b) and not erreichbar.has(a) and a != "Draussen":
+				erreichbar[a] = true
+				geaendert = true
+	return erreichbar
 
 func _raumwaende_aktualisieren(index: int) -> void:
 	if index < 0 or index >= raeume.size():
@@ -870,3 +1003,14 @@ func _raum_index(id: String) -> int:
 		if String(raeume[index].get("id", "")) == id:
 			return index
 	return -1
+
+func _zahlen(werte, minimum: int) -> bool:
+	if not werte is Array or werte.size() < minimum:
+		return false
+	for index in minimum:
+		if typeof(werte[index]) not in [TYPE_INT, TYPE_FLOAT]:
+			return false
+	return true
+
+func _positive_groesse(werte) -> bool:
+	return _zahlen(werte, 3) and float(werte[0]) > 0 and float(werte[1]) > 0 and float(werte[2]) > 0

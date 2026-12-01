@@ -10,12 +10,7 @@ const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
 const INFO_TOOLTIP = preload("res://UI/InfoTooltip.gd")
 const GRUNDRISS_EDITOR = preload("res://UI/GrundrissEditor.gd")
 const STIL = preload("res://UI/OberflaechenStil.gd")
-const CONTROLLER = preload("res://UI/Baumodus/BaumodusController.gd")
-const LAYOUT_PRUEFUNG = preload("res://Layout/LayoutPruefung.gd")
-var controller = CONTROLLER.new()
-var entwurf: PRAXIS_LAYOUT:
-	get:
-		return controller.entwurf
+var entwurf = PRAXIS_LAYOUT.new()
 var raum_auswahl: OptionButton
 var neuer_typ: OptionButton
 var neue_form: OptionButton
@@ -33,16 +28,6 @@ var reset_abfrage: ConfirmationDialog
 var grundriss
 
 func _ready() -> void:
-	_dialog_einrichten()
-	var inhalt := VBoxContainer.new()
-	inhalt.add_theme_constant_override("separation", 13)
-	add_child(inhalt)
-	_editorbereich_bauen(inhalt)
-	_aktionen_bauen(inhalt)
-	_meldungen_bauen(inhalt)
-	_reset_abfrage_bauen()
-
-func _dialog_einrichten() -> void:
 	title = "Praxis – Baumodus"
 	size = Vector2i(1180, 720)
 	min_size = Vector2i(900, 620)
@@ -60,7 +45,9 @@ func _dialog_einrichten() -> void:
 	theme = STIL.erstellen()
 	theme.default_font_size = 16
 
-func _editorbereich_bauen(inhalt: VBoxContainer) -> void:
+	var inhalt := VBoxContainer.new()
+	inhalt.add_theme_constant_override("separation", 13)
+	add_child(inhalt)
 	var hinweis := Label.new()
 	hinweis.text = "Raum anklicken: seitliche Griffe ändern die Breite, freie obere/untere Griffe die Tiefe, Eckgriffe beides.\nDie Flurwand bleibt fest. Änderungen werden als 3D-Vorschau angezeigt und erst beim Übernehmen gespeichert."
 	inhalt.add_child(hinweis)
@@ -79,10 +66,6 @@ func _editorbereich_bauen(inhalt: VBoxContainer) -> void:
 	eigenschaften.add_theme_constant_override("separation", 10)
 	arbeitsbereich.add_child(eigenschaften)
 
-	_raumformular_bauen(eigenschaften)
-	_neuraum_masse_bauen(eigenschaften)
-
-func _raumformular_bauen(eigenschaften: VBoxContainer) -> void:
 	var auswahl_zeile := HBoxContainer.new()
 	eigenschaften.add_child(auswahl_zeile)
 	var auswahl_label := Label.new()
@@ -112,8 +95,6 @@ func _raumformular_bauen(eigenschaften: VBoxContainer) -> void:
 	tiefe_feld = _zahlen_feld(tabelle, "Tiefe", 1.0, 30.0, "", 0.01, "tiefe")
 	tiefe_feld.tooltip_text = "Gesamte Ausdehnung des Raums von hinten nach vorne."
 	name_feld.text_changed.connect(_eigenschaft_geaendert)
-
-func _neuraum_masse_bauen(eigenschaften: VBoxContainer) -> void:
 	# Eigene Eingaben fuer den naechsten Raum: Die oberen Felder bearbeiten weiterhin die Auswahl.
 	eigenschaften.add_child(HSeparator.new())
 	var neue_masse := HBoxContainer.new()
@@ -133,7 +114,6 @@ func _neuraum_masse_bauen(eigenschaften: VBoxContainer) -> void:
 	neue_tiefe_feld.tooltip_text = "Tiefe des neuen Raums in Metern."
 	neue_masse.add_child(neue_tiefe_feld)
 
-func _aktionen_bauen(inhalt: VBoxContainer) -> void:
 	inhalt.add_child(HSeparator.new())
 	var aktionen := HBoxContainer.new()
 	aktionen.add_theme_constant_override("separation", 10)
@@ -167,7 +147,6 @@ func _aktionen_bauen(inhalt: VBoxContainer) -> void:
 	_button_gestalten(zuruecksetzen, "gefahr")
 	aktionen.add_child(zuruecksetzen)
 
-func _meldungen_bauen(inhalt: VBoxContainer) -> void:
 	meldung = Label.new()
 	meldung.custom_minimum_size = Vector2(640, 58)
 	meldung.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -176,7 +155,6 @@ func _meldungen_bauen(inhalt: VBoxContainer) -> void:
 	fuss.text = "Drag-and-drop-Raster: 0,5 m. Manuell eingegebene Meterwerte werden exakt und ohne Rundung übernommen.\nNeue Arzt- und Schwesternräume erhalten beim Übernehmen im Offline-Modus je eine zusätzliche Person."
 	inhalt.add_child(fuss)
 
-func _reset_abfrage_bauen() -> void:
 	reset_abfrage = ConfirmationDialog.new()
 	reset_abfrage.title = "Layout wirklich zurücksetzen?"
 	reset_abfrage.dialog_text = "Alle Änderungen am Layout werden gelöscht.\nMöchtest du wirklich das ursprüngliche Standardlayout wiederherstellen?"
@@ -195,10 +173,11 @@ func _reset_abfrage_bauen() -> void:
 
 func vorbereiten(json_text: String, standard_json := "") -> String:
 	ursprung_json = standard_json if not standard_json.is_empty() else json_text
-	var fehler: String = controller.oeffnen(json_text)
+	var fehler: String = entwurf.aus_json_text(json_text, "Baumodus")
 	if not fehler.is_empty():
 		return fehler
 	grundriss.platzierung_beenden()
+	entwurf.baumodus_vorbereiten()
 	_raumliste_aktualisieren(0)
 	grundriss.modell_setzen(entwurf)
 	_pruefen()
@@ -221,29 +200,54 @@ func _raum_gewaehlt(index: int) -> void:
 	wird_gesetzt = true
 	var raum: Dictionary = entwurf.raeume[index]
 	grundriss.auswahl_setzen(index)
+	var position := entwurf.position(index)
+	var groesse := entwurf.groesse(index)
 	name_feld.text = String(raum.get("name", raum["id"]))
-	_formular_geometrie_anzeigen(index)
+	x_feld.set_value_no_signal(position.x)
+	z_feld.set_value_no_signal(position.y)
+	breite_feld.set_value_no_signal(groesse.x)
+	tiefe_feld.set_value_no_signal(groesse.y)
+	wird_gesetzt = false
 
 func _eigenschaft_geaendert(_wert = null) -> void:
 	if wird_gesetzt or raum_auswahl.selected < 0:
 		return
 	var index := raum_auswahl.selected
-	if controller.raum_umbenennen(index, name_feld.text):
-		var raum: Dictionary = entwurf.raeume[index]
-		raum_auswahl.set_item_text(index, "%s – %s" % [raum["name"], raum["typ"]])
-	_entwurf_aktualisieren()
+	var neuer_name := name_feld.text.strip_edges()
+	if not neuer_name.is_empty():
+		entwurf.raeume[index]["name"] = neuer_name
+		raum_auswahl.set_item_text(index, "%s – %s" % [neuer_name, entwurf.raeume[index]["typ"]])
+	_pruefen()
+	grundriss.modell_setzen(entwurf)
+	vorschau.emit(entwurf.daten)
 
-func _geometriefeld_geaendert(wert: float, kennung: String) -> void:
+func _geometriefeld_geaendert(_wert: float, kennung: String) -> void:
 	if wird_gesetzt or raum_auswahl.selected < 0:
 		return
 	var index := raum_auswahl.selected
-	var fehler := controller.geometriefeld_aendern(index, kennung, wert)
+	var bisherige_position := entwurf.position(index)
+	var bisherige_groesse := entwurf.groesse(index)
+	var ziel_position := bisherige_position
+	var ziel_groesse := bisherige_groesse
+	match kennung:
+		"x": ziel_position.x = x_feld.value
+		"z": ziel_position.y = z_feld.value
+		"breite": ziel_groesse.x = breite_feld.value
+		"tiefe": ziel_groesse.y = tiefe_feld.value
+	# Bei einer reinen Groessenaenderung bleibt die Wand mit der Flurtuer fest.
+	# So verliert der Raum durch eine neue Tiefe nicht seinen Fluranschluss.
+	if ziel_position.is_equal_approx(bisherige_position) and not ziel_groesse.is_equal_approx(bisherige_groesse):
+		ziel_position = entwurf.position_mit_fester_tuerkante(index, ziel_groesse)
+	var fehler := entwurf.geometrie_setzen(index, ziel_position, ziel_groesse, false)
 	if not fehler.is_empty():
-		fehler_anzeigen(fehler)
+		meldung.text = fehler
+		meldung.add_theme_color_override("font_color", Color("#a12626"))
 		_raum_gewaehlt(index)
 		return
 	_formular_geometrie_anzeigen(index)
-	_entwurf_aktualisieren()
+	_pruefen()
+	grundriss.modell_setzen(entwurf)
+	vorschau.emit(entwurf.daten)
 
 func _formular_geometrie_anzeigen(index: int) -> void:
 	wird_gesetzt = true
@@ -269,13 +273,17 @@ func _platzierungsgroesse_geaendert(_wert: float) -> void:
 
 func _grundriss_platzierung(typ: String, form: String, position: Vector2) -> void:
 	var neue_groesse := _neue_raumgroesse()
-	var fehler := controller.hinzufuegen(typ, form, position, neue_groesse)
+	var fehler := entwurf.platzierung_pruefen(position, neue_groesse, -1, false, form)
 	if not fehler.is_empty():
-		fehler_anzeigen(fehler)
+		meldung.text = fehler
+		meldung.add_theme_color_override("font_color", Color("#a12626"))
 		return
+	entwurf.hinzufuegen(typ, position, form, neue_groesse, false)
 	grundriss.platzierung_beenden()
 	_raumliste_aktualisieren(entwurf.raeume.size() - 1)
-	_entwurf_aktualisieren()
+	grundriss.modell_setzen(entwurf)
+	_pruefen()
+	vorschau.emit(entwurf.daten)
 
 func _grundriss_auswahl(index: int) -> void:
 	if index < 0:
@@ -293,31 +301,38 @@ func _grundriss_geometrie(index: int, position: Vector2, groesse: Vector2) -> vo
 		grundriss.geometrie_ergebnis(true)
 		_pruefen()
 		return
-	var fehler := controller.geometrie_aendern(index, ziel_position, ziel_groesse, auf_raster)
+	var fehler := entwurf.geometrie_setzen(index, ziel_position, ziel_groesse, auf_raster)
 	if not fehler.is_empty():
-		fehler_anzeigen(fehler)
+		meldung.text = fehler
+		meldung.add_theme_color_override("font_color", Color("#a12626"))
 		grundriss.geometrie_ergebnis(false)
 		return
 	grundriss.geometrie_ergebnis(true)
 	_raum_gewaehlt(index)
-	_entwurf_aktualisieren()
+	grundriss.modell_setzen(entwurf)
+	_pruefen()
+	vorschau.emit(entwurf.daten)
 
 func _raum_entfernen() -> void:
 	var index := raum_auswahl.selected
 	if index < 0:
 		return
-	controller.entfernen(index)
+	entwurf.entfernen(index)
 	_raumliste_aktualisieren(maxi(0, index - 1))
-	_entwurf_aktualisieren()
+	grundriss.modell_setzen(entwurf)
+	_pruefen()
+	vorschau.emit(entwurf.daten)
 
 func _reset_bestaetigung_oeffnen() -> void:
 	reset_abfrage.popup_centered()
 
 func _layout_zuruecksetzen() -> void:
-	var fehler: String = controller.oeffnen(ursprung_json, "Gespeichertes Ursprungslayout")
+	var fehler: String = entwurf.aus_json_text(ursprung_json, "Gespeichertes Ursprungslayout")
 	if not fehler.is_empty():
-		fehler_anzeigen(fehler)
+		meldung.text = fehler
+		meldung.add_theme_color_override("font_color", Color("#a12626"))
 		return
+	entwurf.baumodus_vorbereiten()
 	_raumliste_aktualisieren(0)
 	grundriss.modell_setzen(entwurf)
 	_pruefen()
@@ -326,33 +341,30 @@ func _layout_zuruecksetzen() -> void:
 	vorschau.emit(entwurf.daten)
 	zurueckgesetzt.emit(entwurf.als_json_text())
 
-func _entwurf_aktualisieren() -> void:
-	grundriss.modell_setzen(entwurf)
-	_pruefen()
-	vorschau.emit(entwurf.daten)
-
 func _pruefen() -> bool:
-	var fehler := LAYOUT_PRUEFUNG.pruefe_entwurf(entwurf, PRAXIS_LAYOUT.EDITIERBARE_TYPEN)
-	var gueltig := fehler.is_empty()
-	get_ok_button().disabled = not gueltig
-	if not gueltig:
-		fehler_anzeigen("\n".join(fehler.slice(0, 3)))
-		return false
-	meldung.text = "%d Räume konfiguriert%s. Der Entwurf ist gültig." % [entwurf.raeume.size(), _kapazitaetstext()]
-	meldung.add_theme_color_override("font_color", Color("#245f3e"))
-	return true
-
-func _kapazitaetstext() -> String:
-	var index := raum_auswahl.selected
-	if index < 0 or index >= entwurf.raeume.size():
-		return ""
-	var raum: Dictionary = entwurf.raeume[index]
-	match String(raum["typ"]):
-		"Wartezimmer":
-			return " | %d Warteplätze mit Stühlen" % raum.get("warteplaetze", []).size()
-		"Arzt", "Schwester", "Rezeption":
-			return " | %d Arbeitsplätze" % raum.get("arbeitsplaetze", []).size()
-	return ""
+	var fehler := entwurf.validieren()
+	for raum_index in entwurf.raeume.size():
+		var raum: Dictionary = entwurf.raeume[raum_index]
+		if String(raum.get("typ", "")) != "Flur" and not entwurf.hat_direkten_fluranschluss(raum_index):
+			fehler.append("%s braucht eine eigene Tür direkt zum Flur." % String(raum.get("name", raum.get("id", "Raum"))))
+	for typ in PRAXIS_LAYOUT.EDITIERBARE_TYPEN:
+		if entwurf.anzahl(typ) < 1:
+			fehler.append("Mindestens ein Raum vom Typ %s ist erforderlich." % typ)
+	get_ok_button().disabled = not fehler.is_empty()
+	if fehler.is_empty():
+		var kapazitaet_text := ""
+		if raum_auswahl.selected >= 0 and raum_auswahl.selected < entwurf.raeume.size():
+			var raum: Dictionary = entwurf.raeume[raum_auswahl.selected]
+			if String(raum["typ"]) == "Wartezimmer":
+				kapazitaet_text = " | %d Warteplätze mit Stühlen" % raum.get("warteplaetze", []).size()
+			elif String(raum["typ"]) in ["Arzt", "Schwester", "Rezeption"]:
+				kapazitaet_text = " | %d Arbeitsplätze" % raum.get("arbeitsplaetze", []).size()
+		meldung.text = "%d Räume konfiguriert%s. Der Entwurf ist gültig." % [entwurf.raeume.size(), kapazitaet_text]
+		meldung.add_theme_color_override("font_color", Color("#245f3e"))
+	else:
+		meldung.text = "\n".join(fehler.slice(0, 3))
+		meldung.add_theme_color_override("font_color", Color("#a12626"))
+	return fehler.is_empty()
 
 func _uebernehmen() -> void:
 	if _pruefen():
@@ -547,16 +559,3 @@ func _button_gestalten(button: Button, art: String) -> void:
 	button.add_theme_stylebox_override("focus", hover)
 	if art == "primaer":
 		STIL.primaer(button)
-
-func raum_in_3d_verschieben(index: int, position: Vector2) -> void:
-	var fehler: String = controller.verschieben(index, position)
-	if not fehler.is_empty():
-		fehler_anzeigen(fehler)
-		return
-	raum_auswahl.select(index)
-	_raum_gewaehlt(index)
-	_entwurf_aktualisieren()
-
-func fehler_anzeigen(text: String) -> void:
-	meldung.text = text
-	meldung.add_theme_color_override("font_color", Color("#a12626"))

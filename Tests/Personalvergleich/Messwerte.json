@@ -1,0 +1,98 @@
+{
+  "seed": 42,
+  "oeffnungsdauerMinuten": 480,
+  "resultate": [
+    {
+      "szenario": "Aktuelle Besetzung",
+      "varianten": [
+        {
+          "variante": "Bisher: feste Startrollen",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 3.116319764342107,
+          "wartezeitSchwester": 3.9134250218095246,
+          "wartezeitArzt": 12.148454734413148,
+          "gesamtprozesszeit": 32.28493379807511,
+          "behandlungsauslastungProzent": 46.81213635182292,
+          "rollenwechselPersonen": []
+        },
+        {
+          "variante": "Neu: gemeinsamer Rollenpool",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 4.69335720942983,
+          "wartezeitSchwester": 3.6686509878095204,
+          "wartezeitArzt": 11.450718485798122,
+          "gesamtprozesszeit": 34.00102634124412,
+          "behandlungsauslastungProzent": 46.81213635182292,
+          "rollenwechselPersonen": []
+        }
+      ]
+    },
+    {
+      "szenario": "Eine weitere Schwester-Vorlage",
+      "varianten": [
+        {
+          "variante": "Bisher: feste Startrollen",
+          "personal": {
+            "Rezeption": 2,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 0.1384048545321642,
+          "wartezeitSchwester": 3.072557743238093,
+          "wartezeitArzt": 12.68742344307512,
+          "gesamtprozesszeit": 27.623254791220663,
+          "behandlungsauslastungProzent": 37.44970908145835,
+          "rollenwechselPersonen": []
+        },
+        {
+          "variante": "Neu: gemeinsamer Rollenpool",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 2,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 0.794389059225146,
+          "wartezeitSchwester": 0.9026901069999973,
+          "wartezeitArzt": 13.041013750422536,
+          "gesamtprozesszeit": 27.92994601969484,
+          "behandlungsauslastungProzent": 37.44970908145834,
+          "rollenwechselPersonen": [
+            "schwester_2"
+          ]
+        }
+      ]
+    }
+  ]
+}

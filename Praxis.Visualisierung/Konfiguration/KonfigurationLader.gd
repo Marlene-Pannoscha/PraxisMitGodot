@@ -1,8 +1,10 @@
 @tool
 extends RefCounted
-## Einheitlicher Zugang zur vollstaendigen praxis-layout.json und separaten Personaldaten.
+## Layoutdaten aus Godot; Personalvorlagen ueber den zentralen Simulationslader.
 
 const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
+const RAUM_LAYOUT = preload("res://Raum3D/RaumLayout.gd")
+const PERSONAL_KONFIGURATION = preload("res://Anbindung/PersonalKonfigurationBridge.cs")
 
 static func layout() -> Dictionary:
 	var modell = PRAXIS_LAYOUT.new()
@@ -10,15 +12,30 @@ static func layout() -> Dictionary:
 	if not fehler.is_empty():
 		push_error(fehler)
 		return {}
+	var raum_fehler: PackedStringArray = RAUM_LAYOUT.new(modell.daten).pruefen()
+	if not raum_fehler.is_empty():
+		push_error("Ungueltiges Praxislayout:\n" + "\n".join(raum_fehler))
+		return {}
 	return modell.daten
 
+# ROLLENWECHSEL - personal.json kommt aus dem C#-Ressourcenordner, andere
+# Darstellungskonfigurationen aus Godot. Deshalb gibt es keine zweite Personal-JSON
+# in Godot, die spaeter von der Simulation abweichen koennte.
 static func lesen(dateiname: String) -> Dictionary:
 	var pfad := "res://Konfiguration/" + dateiname
-	if not FileAccess.file_exists(pfad):
-		push_error("Konfiguration fehlt: " + pfad)
-		return {}
+	var inhalt: String
+	if dateiname == "personal.json":
+		# Eine Quelle fuer Simulation und Anzeige, auch nach einem Export ohne Quellordner.
+		inhalt = PERSONAL_KONFIGURATION.new().Lesen()
+		if inhalt.is_empty():
+			return {}
+	else:
+		if not FileAccess.file_exists(pfad):
+			push_error("Konfiguration fehlt: " + pfad)
+			return {}
+		inhalt = FileAccess.get_file_as_string(pfad)
 	var json := JSON.new()
-	if json.parse(FileAccess.get_file_as_string(pfad)) != OK or not json.data is Dictionary:
+	if json.parse(inhalt) != OK or not json.data is Dictionary:
 		push_error("Ungueltige Konfiguration: " + pfad)
 		return {}
 	return json.data
@@ -29,10 +46,9 @@ static func punkt2(werte: Array) -> Vector2:
 static func punkt3(werte: Array) -> Vector3:
 	return Vector3(float(werte[0]), float(werte[1]), float(werte[2]))
 
-static func stationen(layout_daten: Variant = null) -> Dictionary:
+static func stationen() -> Dictionary:
 	var ergebnis := {}
-	var quelle: Dictionary = layout() if layout_daten == null else layout_daten
-	var daten: Dictionary = quelle.get("stationen", {})
+	var daten: Dictionary = layout().get("stationen", {})
 	for id in daten:
 		ergebnis[id] = punkt2(daten[id])
 	return ergebnis

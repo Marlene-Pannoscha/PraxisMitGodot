@@ -1,7 +1,20 @@
 # Tests und Pruefungen
 
+Der Godot-Test [personen_editor_test.gd](../Praxis.Visualisierung/tests/personen_editor_test.gd)
+prüft das Hinzufügen mit Stammrollenwahl, IDs A3/S4/R2, Pflichtqualifikation,
+bearbeitbare Fähigkeiten, Entfernen, Abbrechen, Übernehmen sowie das Speichern
+und Neuladen individueller Fähigkeiten. Er verwendet ein isoliertes Testlayout.
+
+```powershell
+& 'C:/Tools/Godot_v4.7.2-stable_mono_win64/Godot_v4.7.2-stable_mono_win64_console.exe' --headless --path Praxis.Visualisierung --script res://tests/personen_editor_test.gd
+```
+
 Die vorhandenen Pruefungen sind von der laufenden Visualisierung getrennt.
 Inhalt und Pruefablauf bleiben erhalten; nur Pfade und Ordner wurden angepasst.
+
+Die Pruefung unter `Originaldateien/` vergleicht mit dem historischen
+Auslieferungszustand. Ihre Hashwerte bleiben als Referenz erhalten; nach
+beabsichtigten Refactorings ist keine Bytegleichheit mit diesem Zustand zu erwarten.
 
 ```text
 Tests/
@@ -79,15 +92,35 @@ Hashes der drei Personal-Quelldateien bestaetigen, dass die Simulations-JSONs
 unveraendert bleiben.
 
 [rollen_einsatz_test.gd](../Praxis.Visualisierung/tests/rollen_einsatz_test.gd)
-prueft die feste erste Schwester und die ab der zweiten Schwester moeglichen
-Einsaetze als Schwester oder Rezeption. Die zweite Schwester wird ausschliesslich
-im Godot-Zahlenfeld eingestellt. Auch die doppelte Qualifikation weiterer Schwestern
-wird geprueft. Geprueft werden ausserdem Mindestbesetzung,
+prueft das Personalfenster ohne manuelle Rollenauswahl. Bestehende Startrollen
+und individuelle Qualifikationen bleiben erhalten. Die zweite Schwester wird
+ausschliesslich im Godot-Zahlenfeld eingestellt. Auch die doppelte Qualifikation
+weiterer Schwestern wird geprueft. Geprueft werden ausserdem Mindestbesetzung,
 Qualifikationen, freie Arbeitsplaetze, stabile Personen-IDs und Modelle, die getrennte
 Kernnummerierung, Abbrechen, Neustart, ein kompletter SimSharp-Tag und die Erhaltung
 der Einsatzrollen beim Speichern und erneuten Laden eines isolierten Layouts.
 Die bisherigen Tests verwenden mit [PersonalTestHilfe.gd](../Praxis.Visualisierung/tests/PersonalTestHilfe.gd)
 bewusst die urspruengliche Besetzung im Speicher; die Nutzerkonfiguration bleibt unveraendert.
+
+Die Personal-JSON liegt zentral unter den
+[SimSharp-Ressourcen](../simSharpSimulation/simSharpSimulation/Ressourcen/personal.json).
+[personal_konfiguration_test.gd](../Praxis.Visualisierung/tests/personal_konfiguration_test.gd)
+prueft den Zugriff aus Godot ueber die C#-Bridge, die erhaltene Rollenmatrix und
+das Fehlen einer zweiten Godot-Konfiguration. Die unabhaengige
+[Personalrollen-Pruefung](./Personalrollen/Program.cs) prueft Dateibereitstellung,
+JSON-Validierung sowie Rollenwechsel, Prioritaeten und Abbrueche mit echten SimSharp-Prozessen:
+
+```powershell
+dotnet run --project .\Tests\Personalrollen\Personalrollen.Pruefung.csproj
+```
+
+Diese Pruefung umfasst auch Laufzeitzustaende, geometrische Personalwege,
+Arbeitsplatzknappheit, Abbruch waehrend des Weges, Feierabend und einen echten
+Offline-Tageslauf mit Invarianten nach jedem SimSharp-Schritt. Pro Tag und nach
+Reset werden eigene Pools erzeugt; zusaetzliche Vorlagen stellen niemanden ein.
+[dynamisches_personal_test.gd](../Praxis.Visualisierung/tests/dynamisches_personal_test.gd)
+prueft zusaetzlich die Godot-Anbindung mit einer frei benannten mehrfach
+qualifizierten Person, sichtbarer Bewegung, Pause, Zielzuordnung und reproduzierbarem Reset.
 
 [baumodus_personal_test.gd](../Praxis.Visualisierung/tests/baumodus_personal_test.gd)
 prüft zusätzlich die automatische Besetzung neuer Arzt- und Schwesternräume,

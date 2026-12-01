@@ -2,8 +2,6 @@
 extends Node3D
 
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
-const LAYOUT_PRUEFUNG = preload("res://Layout/LayoutPruefung.gd")
-const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
 const RAUM_LAYOUT = preload("res://Raum3D/RaumLayout.gd")
 const RAUM = preload("res://Raum3D/Raum.tscn")
 const AUSSTATTUNG = preload("res://Raum3D/Ausstattung/Ausstattung.gd")
@@ -17,17 +15,15 @@ func _ready() -> void:
 
 func build_layout() -> void:
 	var daten := KONFIGURATION.layout() if layout_daten.is_empty() else layout_daten
-	if daten.is_empty():
-		return
-	if not layout_daten.is_empty():
-		var fehler := LAYOUT_PRUEFUNG.pruefe_daten(daten, PRAXIS_LAYOUT.TYPEN)
-		if not fehler.is_empty():
-			push_error("Praxisaufbau abgebrochen: " + "; ".join(fehler))
-			return
 	raum_layout = RAUM_LAYOUT.new(daten)
-	if is_instance_valid(generated):
-		remove_child(generated)
-		generated.free()
+	var fehler: PackedStringArray = raum_layout.pruefen()
+	if not fehler.is_empty() or daten.is_empty():
+		push_error("Praxisaufbau abgebrochen: " + "; ".join(fehler))
+		return
+	var old := get_node_or_null("Generated")
+	if old:
+		remove_child(old)
+		old.free()
 	generated = Node3D.new()
 	generated.name = "Generated"
 	add_child(generated)

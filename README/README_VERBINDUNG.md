@@ -98,6 +98,8 @@ Die Personalzahlen werden stattdessen ueber die C#-Anbindung uebergeben.
 1. [OriginalSimulation.cs](../Praxis.Visualisierung/Anbindung/OriginalSimulation.cs)
    liest mit `PersonalzahlenLesen()` die Werte der bereits geladenen
    `RezeptionKonfiguration`, `SchwesterKonfiguration` und `ArztKonfiguration`.
+   Diese drei Klassen stehen gemeinsam in
+   [PersonalRessourcenKonfiguration.cs](../simSharpSimulation/simSharpSimulation/Ressourcen/PersonalRessourcenKonfiguration.cs).
    Die Visualisierung liest keine zweite Kopie der Quell-JSONs ein.
 2. [OfflineSimulationBridge.cs](../Praxis.Visualisierung/Anbindung/OfflineSimulationBridge.cs)
    speichert diese Zahlen beim Laden als Momentaufnahme und gibt sie ueber
