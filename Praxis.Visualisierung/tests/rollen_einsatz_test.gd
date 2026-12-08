@@ -32,7 +32,7 @@ func testen() -> void:
 	# Vorher-/Nachher-Hashes belegen, dass weder Godot- noch Kernkonfigurationen
 	# durch das Einstellen und Neustarten des Personals gespeichert werden.
 	var hashes := {}
-	for pfad in [ProjectSettings.globalize_path("res://../simSharpSimulation/simSharpSimulation/Ressourcen/personal.json"), "res://praxis-layout.json",
+	for pfad in [ProjectSettings.globalize_path("res://../simSharpSimulation/simSharpSimulation/Ressourcen/personal.json"), LAYOUT.PROJEKT_DATEI,
 		"res://../simSharpSimulation/simSharpSimulation/Ressourcen/rezeption-konfiguration.json",
 		"res://../simSharpSimulation/simSharpSimulation/Ressourcen/schwester-konfiguration.json"]:
 		hashes[pfad] = FileAccess.get_sha256(pfad)

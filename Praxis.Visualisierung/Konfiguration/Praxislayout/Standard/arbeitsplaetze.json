@@ -1,0 +1,64 @@
+{
+  "arbeitsplaetze": [
+    {
+      "id": "arzt_1",
+      "qualifikation": "Arzt",
+      "position": [
+        0,
+        -5.7
+      ],
+      "winkel_grad": 0,
+      "raum_id": "Arzt1"
+    },
+    {
+      "id": "arzt_2",
+      "qualifikation": "Arzt",
+      "position": [
+        6.5,
+        -5.7
+      ],
+      "winkel_grad": 0,
+      "raum_id": "Arzt2"
+    },
+    {
+      "id": "rezeption_1",
+      "qualifikation": "Rezeption",
+      "position": [
+        -7.7,
+        4.25
+      ],
+      "winkel_grad": 180,
+      "raum_id": "Rezeption"
+    },
+    {
+      "id": "rezeption_2",
+      "qualifikation": "Rezeption",
+      "position": [
+        -5.3,
+        4.25
+      ],
+      "winkel_grad": 180,
+      "raum_id": "Rezeption"
+    },
+    {
+      "id": "schwester_1",
+      "qualifikation": "Schwester",
+      "position": [
+        2,
+        6.2
+      ],
+      "winkel_grad": 180,
+      "raum_id": "Schwester"
+    },
+    {
+      "id": "schwester_2",
+      "qualifikation": "Schwester",
+      "position": [
+        4.5,
+        6.2
+      ],
+      "winkel_grad": 180,
+      "raum_id": "Schwester"
+    }
+  ]
+}

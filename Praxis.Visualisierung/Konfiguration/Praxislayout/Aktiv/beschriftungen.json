@@ -1,0 +1,62 @@
+{
+  "beschriftungen": [
+    {
+      "id": "beschriftung_Wartezimmer",
+      "position": [
+        -6.65,
+        2.8,
+        -6.5
+      ],
+      "raum_id": "Wartezimmer",
+      "text": "WARTEZIMMER"
+    },
+    {
+      "id": "beschriftung_Arzt1",
+      "position": [
+        0,
+        2.8,
+        -6.5
+      ],
+      "raum_id": "Arzt1",
+      "text": "ARZT 1"
+    },
+    {
+      "id": "beschriftung_Arzt2",
+      "position": [
+        6.65,
+        2.8,
+        -6.5
+      ],
+      "raum_id": "Arzt2",
+      "text": "ARZT 2"
+    },
+    {
+      "id": "beschriftung_Rezeption",
+      "position": [
+        -5,
+        2.8,
+        6.5
+      ],
+      "raum_id": "Rezeption",
+      "text": "REZEPTION"
+    },
+    {
+      "id": "beschriftung_Schwester",
+      "position": [
+        5,
+        2.8,
+        6.5
+      ],
+      "raum_id": "Schwester",
+      "text": "SCHWESTER"
+    },
+    {
+      "position": [
+        -6.25,
+        0.5,
+        8.3
+      ],
+      "text": "EIN- / AUSGANG"
+    }
+  ]
+}

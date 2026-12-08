@@ -1,0 +1,76 @@
+{
+  "warteplaetze": [
+    {
+      "id": "wartezimmer_warte_1",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -6.30000019073486
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "wartezimmer_warte_2",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -5.45000028610229
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "wartezimmer_warte_3",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -4.60000038146973
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "wartezimmer_warte_4",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -3.75
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "wartezimmer_warte_5",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -2.90000009536743
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "wartezimmer_warte_6",
+      "lehnen_richtung": [
+        1,
+        0
+      ],
+      "position": [
+        -4.36999988555908,
+        -2.05000019073486
+      ],
+      "raum_id": "Wartezimmer"
+    }
+  ]
+}

@@ -31,8 +31,9 @@ Im Offline-Modus folgt die Animation der tatsächlich erreichten Simulationszeit
 ## Eine deklarative Layoutquelle
 
 Der Benutzer beschreibt die vollstaendige Praxis in
-[praxis-layout.json](./praxis-layout.json). Godot liest bei jedem Start genau
-diese Datei, validiert sie und erzeugt daraus:
+[Konfiguration/Praxislayout/Aktiv/layout.json](./Konfiguration/Praxislayout/Aktiv/layout.json)
+und den dort gelisteten Teildateien. Godot fuehrt sie zusammen, validiert das
+gemeinsame Modell und erzeugt daraus:
 
 - Boden, Raeume und Farben
 - Waende und Tueroeffnungen
@@ -47,8 +48,8 @@ Ein neues Moebel wird beispielsweise nur als Eintrag unter `ausstattung`
 angelegt und ueber `raum_id` sowie die ID-Liste des Raumes zugeordnet.
 
 Es gibt keine zweite oder versteckte Layoutkopie unter `user://`. Der Baumodus
-bearbeitet dieselbe `praxis-layout.json`, speichert das vollstaendige Dokument
-dort und laedt die Szene danach neu. Manuelle Aenderungen an der JSON werden
+bearbeitet dasselbe gemeinsame Layoutmodell, speichert es in die Teildateien
+unter Aktiv und laedt die Szene danach neu. Manuelle Aenderungen an der JSON werden
 beim naechsten Start unmittelbar sichtbar; GDScript muss dafuer nicht angepasst
 werden.
 
@@ -63,8 +64,8 @@ oder entfernen. Die 3D-Praxis wird während der Eingabe als Vorschau aktualisier
 ihn.
 
 `Layout zurücksetzen` stellt nach einer Ja/Nein-Sicherheitsabfrage die
-unveränderliche Vorlage `praxis-layout-standard.json` wieder her. Nach der
-Bestätigung wird sie als aktive `praxis-layout.json` gespeichert und die
+unveränderliche Vorlage unter [Standard](./Konfiguration/Praxislayout/Standard/) wieder her. Nach der
+Bestätigung wird sie in den aktiven Teildateien gespeichert und die
 komplette Visualisierung neu geladen. Dabei gehen alle individuellen
 Layoutänderungen verloren.
 
@@ -111,9 +112,10 @@ Wände, Türzuordnung und Kapazitätsberechnung verwenden die tatsächliche
 Polygonform. Breite und Tiefe skalieren die komplette Form proportional;
 Drag-and-drop verschiebt sie als zusammenhängenden Raum.
 
-Im Godot-Projekt ist dies `Praxis.Visualisierung/praxis-layout.json`. Bei einer
-exportierten Anwendung legt der Benutzer `praxis-layout.json` neben die EXE;
-diese externe Datei wird beim Start geladen und vom Baumodus gespeichert.
+Im Godot-Projekt liegt die aktive Konfiguration unter
+[Konfiguration/Praxislayout/Aktiv](./Konfiguration/Praxislayout/Aktiv/). Bei einer
+exportierten Anwendung wird dieser Ordner mit allen Teildateien neben die EXE
+kopiert; diese externen Dateien werden geladen und vom Baumodus gespeichert.
 
 Details zum Schema stehen in
 [Konfiguration/Praxislayout/README.md](./Konfiguration/Praxislayout/README.md).

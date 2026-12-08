@@ -1,6 +1,7 @@
 extends SceneTree
 
 const PERSONAL = preload("res://Personal/Personal.gd")
+const LAYOUT = preload("res://PraxisLayout.gd")
 const VERWALTUNG = preload("res://Personal/PersonalVerwaltung.gd")
 var fehler := 0
 
@@ -21,7 +22,7 @@ func testen() -> void:
 	pruefe(weg_test.position.is_equal_approx(Vector3(4.0, 0.06, 5.0)), "Personal startet am Arbeitsplatz statt ausserhalb der Tuer")
 	weg_test.queue_free()
 	# Die Offline-Planung braucht keine separate Server-Besetzungsdatei.
-	var arbeitsplaetze: Array = JSON.parse_string(FileAccess.get_file_as_string("res://praxis-layout-standard.json"))["arbeitsplaetze"]
+	var arbeitsplaetze: Array = LAYOUT.LAYOUT_DATEIEN.lesen(LAYOUT.STANDARD_DATEI)["daten"]["arbeitsplaetze"]
 	var standard := VERWALTUNG.planen({"Rezeption": 1, "Schwester": 1, "Arzt": 2}, arbeitsplaetze)
 	pruefe(standard["fehler"] == "", "Standardzahlen passen ins Layout")
 	var anzahl := {"Rezeption": 0, "Schwester": 0, "Arzt": 0}

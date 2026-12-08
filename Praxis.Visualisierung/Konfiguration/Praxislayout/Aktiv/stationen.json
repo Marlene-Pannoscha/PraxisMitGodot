@@ -1,0 +1,44 @@
+{
+  "stationen": {
+    "Arzt": [
+      0,
+      -3
+    ],
+    "ArztWarten": [
+      0,
+      -1.7
+    ],
+    "Ausgang": [
+      -6.25,
+      8.6
+    ],
+    "Eingang": [
+      -6.25,
+      8
+    ],
+    "Rezeption": [
+      -6.85,
+      3.25
+    ],
+    "RezeptionWarten": [
+      -3.6,
+      4.7
+    ],
+    "Schwester": [
+      2,
+      3.5
+    ],
+    "SchwesterWarten": [
+      -8.8,
+      -1.6
+    ],
+    "Wartezimmer": [
+      -8.8,
+      -1.6
+    ],
+    "WartezimmerSchwester": [
+      -8.8,
+      -1.6
+    ]
+  }
+}

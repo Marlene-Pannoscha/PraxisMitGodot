@@ -1,0 +1,14 @@
+{
+  "layout_dateien": [
+    "grundlagen.json",
+    "raeume.json",
+    "tueren.json",
+    "waende.json",
+    "arbeitsplaetze.json",
+    "warteplaetze.json",
+    "ausstattung.json",
+    "beschriftungen.json",
+    "statusleuchten.json",
+    "stationen.json"
+  ]
+}

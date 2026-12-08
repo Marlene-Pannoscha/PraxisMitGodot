@@ -37,7 +37,7 @@ func welt_rect() -> Rect2:
 	return fenster.entwurf._raum_rechteck(index)
 
 func testen() -> void:
-	var quellhash := FileAccess.get_sha256("res://praxis-layout.json")
+	var quellhash := FileAccess.get_sha256(LAYOUT.PROJEKT_DATEI)
 	var modell = LAYOUT.new()
 	pruefe(modell.aus_json_text(modell.standard_json_text()).is_empty(), "Standardvorlage geladen")
 	modell.baumodus_vorbereiten()
@@ -140,6 +140,6 @@ func testen() -> void:
 	pruefe(fenster._pruefen(), "Beide Flurseiten bleiben nach dem Skalieren gueltig")
 	fenster.queue_free()
 	await process_frame
-	pruefe(FileAccess.get_sha256("res://praxis-layout.json") == quellhash, "Nutzerlayout unveraendert")
+	pruefe(FileAccess.get_sha256(LAYOUT.PROJEKT_DATEI) == quellhash, "Nutzerlayout unveraendert")
 	print("RAUM-ZIEHEN: ", "BESTANDEN" if fehler == 0 else "FEHLGESCHLAGEN")
 	quit(1 if fehler > 0 else 0)

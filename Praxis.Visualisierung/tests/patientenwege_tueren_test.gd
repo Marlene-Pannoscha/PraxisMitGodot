@@ -30,7 +30,7 @@ func _raum_punkt(wege, raum: Dictionary) -> Vector2:
 
 func testen() -> void:
 	var layout = LAYOUT.new()
-	var ladefehler: String = layout.laden("res://praxis-layout.json")
+	var ladefehler: String = layout.laden(LAYOUT.PROJEKT_DATEI)
 	pruefe(ladefehler.is_empty(), "Aktuelles Praxislayout geladen")
 	var wege = RAUM_WEGE.new()
 	wege.konfigurieren(layout.daten)

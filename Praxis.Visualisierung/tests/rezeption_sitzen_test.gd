@@ -35,7 +35,7 @@ func testen() -> void:
 		person.queue_free()
 	var praxis := Node3D.new()
 	praxis.set_script(PRAXIS)
-	var daten: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://praxis-layout-standard.json"))
+	var daten: Dictionary = LAYOUT.LAYOUT_DATEIEN.lesen(LAYOUT.STANDARD_DATEI)["daten"]
 	# Auch eine seitlich gedrehte Rezeption muss Tisch und Stuhl passend ausrichten.
 	for platz in daten["arbeitsplaetze"]:
 		if platz["qualifikation"] == "Rezeption":
@@ -63,7 +63,7 @@ func testen() -> void:
 	# Die gewaehlte Wandaufstellung darf beim Oeffnen des Baumodus nicht wieder
 	# in die Raummitte springen. Der direkte Durchgang muss moebelfrei bleiben.
 	var layout = LAYOUT.new()
-	pruefe(layout.laden("res://praxis-layout-standard.json").is_empty(), "Empfangs-Testlayout ist gueltig")
+	pruefe(layout.laden(LAYOUT.STANDARD_DATEI).is_empty(), "Empfangs-Testlayout ist gueltig")
 	for raum in layout.raeume:
 		if raum["typ"] == "Rezeption":
 			raum["arbeitsplaetze_anordnung"] = "linke_wand"

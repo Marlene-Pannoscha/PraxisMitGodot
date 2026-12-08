@@ -1,9 +1,10 @@
 extends RefCounted
 ## Gemeinsames Modell fuer JSON, 3D-Generator, Baumodus und SimSharp-Raumkapazitaeten.
 
-const PROJEKT_DATEI := "res://praxis-layout.json"
-const STANDARD_DATEI := "res://praxis-layout-standard.json"
-const DATEINAME := "praxis-layout.json"
+const PROJEKT_DATEI := "res://Konfiguration/Praxislayout/Aktiv/layout.json"
+const STANDARD_DATEI := "res://Konfiguration/Praxislayout/Standard/layout.json"
+const DATEINAME := "Konfiguration/Praxislayout/Aktiv/layout.json"
+const LAYOUT_DATEIEN = preload("res://Konfiguration/Praxislayout/LayoutDateien.gd")
 const TYPEN := ["Arzt", "Schwester", "Wartezimmer", "Rezeption", "Flur"]
 const EDITIERBARE_TYPEN := ["Arzt", "Schwester", "Wartezimmer", "Rezeption"]
 const RAUM_WEGE := preload("res://Raum3D/RaumWege.gd")
@@ -13,9 +14,10 @@ var weg_berechnung = RAUM_WEGE.new()
 
 func laden(pfad := "") -> String:
 	var quelle := konfigurationspfad() if pfad.is_empty() else pfad
-	if not FileAccess.file_exists(quelle):
-		return "Praxislayout fehlt: " + quelle
-	return aus_json_text(FileAccess.get_file_as_string(quelle), quelle)
+	var ergebnis: Dictionary = LAYOUT_DATEIEN.lesen(quelle)
+	if not ergebnis["fehler"].is_empty():
+		return ergebnis["fehler"]
+	return aus_json_text(JSON.stringify(ergebnis["daten"]), quelle)
 
 func aus_json_text(text: String, quelle := "Eingabe") -> String:
 	var json := JSON.new()
@@ -35,7 +37,11 @@ func als_json_text() -> String:
 	return JSON.stringify(daten, "  ")
 
 func standard_json_text() -> String:
-	return FileAccess.get_file_as_string(STANDARD_DATEI) if FileAccess.file_exists(STANDARD_DATEI) else ""
+	var ergebnis: Dictionary = LAYOUT_DATEIEN.lesen(STANDARD_DATEI)
+	if not ergebnis["fehler"].is_empty():
+		push_error(ergebnis["fehler"])
+		return ""
+	return JSON.stringify(ergebnis["daten"])
 
 func baumodus_vorbereiten() -> void:
 	# Alte Wandsegmente waren nicht an Raeume gekoppelt und konnten deshalb beim
@@ -65,6 +71,8 @@ func speichern(pfad := "") -> String:
 	var fehler := validieren()
 	if not fehler.is_empty():
 		return "Layout nicht gespeichert:\n" + "\n".join(fehler)
+	if ziel.get_file() == "layout.json":
+		return LAYOUT_DATEIEN.speichern(ziel, daten)
 	var datei := FileAccess.open(ziel, FileAccess.WRITE)
 	if datei == null:
 		return "Praxislayout kann nicht gespeichert werden: " + ziel
@@ -73,8 +81,7 @@ func speichern(pfad := "") -> String:
 	return ""
 
 func konfigurationspfad() -> String:
-	# Im Projekt wird die sichtbare JSON im Projektordner verwendet. In einem
-	# Export liegt dieselbe frei editierbare Datei neben der Anwendung.
+	# Im Export liegt der frei editierbare Konfigurationsordner neben der Anwendung.
 	if OS.has_feature("editor"):
 		return PROJEKT_DATEI
 	return OS.get_executable_path().get_base_dir().path_join(DATEINAME)

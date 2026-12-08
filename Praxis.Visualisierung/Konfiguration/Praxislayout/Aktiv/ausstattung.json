@@ -1,0 +1,206 @@
+{
+  "ausstattung": [
+    {
+      "farbe": "#b99b7a",
+      "groesse": [
+        1.2,
+        0.8,
+        0.8
+      ],
+      "id": "wartezimmer_ausstattung_1",
+      "name": "Wartezimmer_Tisch",
+      "position": [
+        -6.5,
+        0.4,
+        -4
+      ],
+      "raum_id": "Wartezimmer",
+      "typ": "box"
+    },
+    {
+      "farbe": "#a8c5d1",
+      "groesse": [
+        3.5,
+        1.1,
+        0.75
+      ],
+      "id": "rezeption_ausstattung_1",
+      "name": "Empfangstresen",
+      "position": [
+        -6.5,
+        0.55,
+        3
+      ],
+      "raum_id": "Rezeption",
+      "typ": "box"
+    },
+    {
+      "farbe": "#f5f5f5",
+      "groesse": [
+        3.7,
+        0.1,
+        0.9
+      ],
+      "id": "rezeption_ausstattung_2",
+      "name": "Tresenplatte",
+      "position": [
+        -6.5,
+        1.12,
+        3
+      ],
+      "raum_id": "Rezeption",
+      "typ": "box"
+    },
+    {
+      "farbe": "#303b46",
+      "groesse": [
+        0.7,
+        0.5,
+        0.08
+      ],
+      "id": "rezeption_ausstattung_3",
+      "name": "Rezeption_Monitor",
+      "position": [
+        -6.5,
+        1.5,
+        3.5
+      ],
+      "raum_id": "Rezeption",
+      "typ": "box"
+    },
+    {
+      "id": "rezeption_ausstattung_4",
+      "position": [
+        -6.5,
+        0,
+        4.3
+      ],
+      "raum_id": "Rezeption",
+      "typ": "stuhl"
+    },
+    {
+      "arbeitsplatz_id": "arzt_1",
+      "automatisch_gebaut": true,
+      "id": "arzt_1_tisch",
+      "position": [
+        0,
+        0,
+        -4.64999961853027
+      ],
+      "raum_id": "Arzt1",
+      "typ": "tisch"
+    },
+    {
+      "arbeitsplatz_id": "arzt_1",
+      "automatisch_gebaut": true,
+      "id": "arzt_1_stuhl",
+      "lehnen_richtung": 1,
+      "position": [
+        0,
+        0,
+        -5.44999980926514
+      ],
+      "raum_id": "Arzt1",
+      "typ": "stuhl"
+    },
+    {
+      "arbeitsplatz_id": "arzt_1",
+      "automatisch_gebaut": true,
+      "id": "arzt_1_liege",
+      "position": [
+        -1.39999997615814,
+        0,
+        -3.75
+      ],
+      "raum_id": "Arzt1",
+      "typ": "liege"
+    },
+    {
+      "arbeitsplatz_id": "arzt_2",
+      "automatisch_gebaut": true,
+      "id": "arzt_2_tisch",
+      "position": [
+        6.65000009536743,
+        0,
+        -4.64999961853027
+      ],
+      "raum_id": "Arzt2",
+      "typ": "tisch"
+    },
+    {
+      "arbeitsplatz_id": "arzt_2",
+      "automatisch_gebaut": true,
+      "id": "arzt_2_stuhl",
+      "lehnen_richtung": 1,
+      "position": [
+        6.65000009536743,
+        0,
+        -5.44999980926514
+      ],
+      "raum_id": "Arzt2",
+      "typ": "stuhl"
+    },
+    {
+      "arbeitsplatz_id": "arzt_2",
+      "automatisch_gebaut": true,
+      "id": "arzt_2_liege",
+      "position": [
+        5.25,
+        0,
+        -3.75
+      ],
+      "raum_id": "Arzt2",
+      "typ": "liege"
+    },
+    {
+      "arbeitsplatz_id": "schwester_1",
+      "automatisch_gebaut": true,
+      "id": "schwester_1_tisch",
+      "position": [
+        6.09999990463257,
+        0,
+        4.97799968719482
+      ],
+      "raum_id": "Schwester",
+      "typ": "tisch"
+    },
+    {
+      "arbeitsplatz_id": "schwester_1",
+      "automatisch_gebaut": true,
+      "id": "schwester_1_stuhl",
+      "lehnen_richtung": -1,
+      "position": [
+        6.09999990463257,
+        0,
+        5.77799987792969
+      ],
+      "raum_id": "Schwester",
+      "typ": "stuhl"
+    },
+    {
+      "arbeitsplatz_id": "schwester_2",
+      "automatisch_gebaut": true,
+      "id": "schwester_2_tisch",
+      "position": [
+        3.90000009536743,
+        0,
+        4.97799968719482
+      ],
+      "raum_id": "Schwester",
+      "typ": "tisch"
+    },
+    {
+      "arbeitsplatz_id": "schwester_2",
+      "automatisch_gebaut": true,
+      "id": "schwester_2_stuhl",
+      "lehnen_richtung": -1,
+      "position": [
+        3.90000009536743,
+        0,
+        5.77799987792969
+      ],
+      "raum_id": "Schwester",
+      "typ": "stuhl"
+    }
+  ]
+}

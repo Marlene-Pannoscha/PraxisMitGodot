@@ -358,7 +358,7 @@ static func baumodus_planen(bisher: Dictionary, entwurf: Dictionary, aktive_plae
 	var plan := personen_planen(personen, entwurf["arbeitsplaetze"], zuordnungen)
 	if String(plan["fehler"]).is_empty():
 		# Nur ein Entwurf: Vorschau und Abbrechen veraendern den aktiven Lauf nicht.
-		# Main.gd speichert dies erst beim Uebernehmen unter offline_personal in praxis-layout.json.
+		# Main.gd speichert dies erst beim Uebernehmen unter offline_personal in Konfiguration/Praxislayout/Aktiv/offline-personal.json.
 		# Beim Neustart setzt die Offline-Anbindung die Zahlen ueber die vorhandene SimSharp-Schnittstelle.
 		plan["konfiguration"] = {"personen": personen_aus_plan(plan["plaetze"]),
 			"zuordnungen": zuordnungen_aus_plan(plan["plaetze"])}

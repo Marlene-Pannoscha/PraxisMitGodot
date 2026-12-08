@@ -1,0 +1,60 @@
+{
+  "warteplaetze": [
+    {
+      "id": "warten_1",
+      "position": [
+        -8.5,
+        -5
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_2",
+      "position": [
+        -7.3,
+        -5
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_3",
+      "position": [
+        -6.1,
+        -5
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_4",
+      "position": [
+        -4.9,
+        -5
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_5",
+      "position": [
+        -8.5,
+        -3
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_6",
+      "position": [
+        -7.3,
+        -3
+      ],
+      "raum_id": "Wartezimmer"
+    },
+    {
+      "id": "warten_7",
+      "position": [
+        -6.1,
+        -3
+      ],
+      "raum_id": "Wartezimmer"
+    }
+  ]
+}

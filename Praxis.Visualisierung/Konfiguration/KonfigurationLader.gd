@@ -70,7 +70,7 @@ static func wartepositionen() -> Array[Vector2]:
 	return ergebnis
 
 ## Optionale explizite Besetzung fuer den spaeteren Server-Modus.
-## Offline kommen Zahlen und Zuordnungen aus Simulation und praxis-layout.json.
+## Offline kommen Zahlen und Zuordnungen aus Simulation und Konfiguration/Praxislayout/Aktiv/offline-personal.json.
 ## Ohne Besetzungsdatei werden online vorerst keine Personalfiguren erzeugt.
 static func personal_plaetze() -> Array[Dictionary]:
 	if not FileAccess.file_exists("res://Konfiguration/besetzung.json"):

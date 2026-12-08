@@ -1,0 +1,34 @@
+{
+  "statusleuchten": [
+    {
+      "id": "Arzt1",
+      "position": [
+        0,
+        2.15,
+        -0.679999887943268
+      ],
+      "raum_id": "Arzt1",
+      "station": "Arzt"
+    },
+    {
+      "id": "Arzt2",
+      "position": [
+        6.64999961853027,
+        2.15,
+        -0.679999887943268
+      ],
+      "raum_id": "Arzt2",
+      "station": "Arzt"
+    },
+    {
+      "id": "Schwester1",
+      "position": [
+        5,
+        2.15,
+        1.87999999523163
+      ],
+      "raum_id": "Schwester",
+      "station": "Schwester"
+    }
+  ]
+}

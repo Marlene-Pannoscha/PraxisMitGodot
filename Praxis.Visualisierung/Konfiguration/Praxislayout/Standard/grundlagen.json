@@ -1,0 +1,19 @@
+{
+  "schema_version": 2,
+  "raster": 0.5,
+  "boden": {
+    "position": [
+      0,
+      -0.15,
+      0
+    ],
+    "farbe": "#e8edf0",
+    "groesse": [
+      20,
+      0.3,
+      14
+    ]
+  },
+  "wandhoehe": 2.5,
+  "wandstaerke": 0.18
+}

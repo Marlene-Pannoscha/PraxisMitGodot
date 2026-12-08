@@ -1,0 +1,48 @@
+{
+  "offline_personal": {
+    "personen": [
+      {
+        "einsatzrolle": "Rezeption",
+        "id": "rezeption_1",
+        "modell": "Rezeption",
+        "qualifikationen": [
+          "Rezeption"
+        ],
+        "stammrolle": "Rezeption"
+      },
+      {
+        "einsatzrolle": "Schwester",
+        "id": "schwester_1",
+        "modell": "Schwester",
+        "qualifikationen": [
+          "Schwester"
+        ],
+        "stammrolle": "Schwester"
+      },
+      {
+        "einsatzrolle": "Arzt",
+        "id": "arzt_1",
+        "modell": "Arzt",
+        "qualifikationen": [
+          "Arzt"
+        ],
+        "stammrolle": "Arzt"
+      },
+      {
+        "einsatzrolle": "Arzt",
+        "id": "arzt_2",
+        "modell": "Arzt",
+        "qualifikationen": [
+          "Arzt"
+        ],
+        "stammrolle": "Arzt"
+      }
+    ],
+    "zuordnungen": {
+      "arzt_1": "arzt_1",
+      "arzt_2": "arzt_2",
+      "rezeption_1": "rezeption_1",
+      "schwester_1": "schwester_1"
+    }
+  }
+}

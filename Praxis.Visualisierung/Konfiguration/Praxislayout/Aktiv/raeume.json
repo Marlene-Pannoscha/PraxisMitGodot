@@ -1,0 +1,230 @@
+{
+  "raeume": [
+    {
+      "arbeitsplaetze": [],
+      "ausstattung": [
+        "wartezimmer_ausstattung_1"
+      ],
+      "automatisch_gebaut": true,
+      "farbe": "#d5e8f7",
+      "groesse": [
+        5.59999990463257,
+        0.04,
+        6.30000019073486
+      ],
+      "id": "Wartezimmer",
+      "name": "Wartezimmer",
+      "position": [
+        -6.65000009536743,
+        0.02,
+        -3.75
+      ],
+      "statusleuchten": [],
+      "tueren": [
+        "Wartezimmer_tuer"
+      ],
+      "typ": "Wartezimmer",
+      "waende": [
+        "Wartezimmer_wand_hinten",
+        "Wartezimmer_wand_rechts",
+        "Wartezimmer_wand_vorne",
+        "Wartezimmer_wand_links"
+      ],
+      "warteplaetze": [
+        "wartezimmer_warte_1",
+        "wartezimmer_warte_2",
+        "wartezimmer_warte_3",
+        "wartezimmer_warte_4",
+        "wartezimmer_warte_5",
+        "wartezimmer_warte_6"
+      ]
+    },
+    {
+      "arbeitsplaetze": [
+        "arzt_1"
+      ],
+      "ausstattung": [
+        "arzt_1_tisch",
+        "arzt_1_stuhl",
+        "arzt_1_liege"
+      ],
+      "automatisch_gebaut": true,
+      "automatische_ausstattung": true,
+      "farbe": "#dcebd6",
+      "groesse": [
+        6.5,
+        0.04,
+        6.3
+      ],
+      "id": "Arzt1",
+      "name": "Arztzimmer_1",
+      "position": [
+        0,
+        0.02,
+        -3.75
+      ],
+      "statusleuchten": [
+        "Arzt1"
+      ],
+      "tueren": [
+        "Arzt1_tuer"
+      ],
+      "typ": "Arzt",
+      "waende": [
+        "Arzt1_wand_hinten",
+        "Arzt1_wand_rechts",
+        "Arzt1_wand_vorne",
+        "Arzt1_wand_links"
+      ],
+      "warteplaetze": []
+    },
+    {
+      "arbeitsplaetze": [
+        "arzt_2"
+      ],
+      "ausstattung": [
+        "arzt_2_tisch",
+        "arzt_2_stuhl",
+        "arzt_2_liege"
+      ],
+      "automatisch_gebaut": true,
+      "automatische_ausstattung": true,
+      "farbe": "#dcebd6",
+      "groesse": [
+        6.5,
+        0.04,
+        6.3
+      ],
+      "id": "Arzt2",
+      "name": "Arztzimmer_2",
+      "position": [
+        6.65,
+        0.02,
+        -3.75
+      ],
+      "statusleuchten": [
+        "Arzt2"
+      ],
+      "tueren": [
+        "Arzt2_tuer"
+      ],
+      "typ": "Arzt",
+      "waende": [
+        "Arzt2_wand_hinten",
+        "Arzt2_wand_rechts",
+        "Arzt2_wand_vorne",
+        "Arzt2_wand_links"
+      ],
+      "warteplaetze": []
+    },
+    {
+      "arbeitsplaetze": [
+        "rezeption_1",
+        "rezeption_2"
+      ],
+      "arbeitsplaetze_anordnung": "linke_wand",
+      "ausstattung": [
+        "rezeption_ausstattung_1",
+        "rezeption_ausstattung_2",
+        "rezeption_ausstattung_3",
+        "rezeption_ausstattung_4"
+      ],
+      "automatisch_gebaut": true,
+      "farbe": "#f3dfc9",
+      "groesse": [
+        9.8,
+        0.04,
+        5.1
+      ],
+      "id": "Rezeption",
+      "name": "Rezeption",
+      "position": [
+        -5,
+        0.02,
+        4.35
+      ],
+      "statusleuchten": [],
+      "tueren": [
+        "Rezeption_tuer",
+        "eingang"
+      ],
+      "typ": "Rezeption",
+      "waende": [
+        "Rezeption_wand_hinten",
+        "Rezeption_wand_rechts",
+        "Rezeption_wand_vorne",
+        "Rezeption_wand_links"
+      ],
+      "warteplaetze": []
+    },
+    {
+      "arbeitsplaetze": [
+        "schwester_1",
+        "schwester_2"
+      ],
+      "ausstattung": [
+        "schwester_1_tisch",
+        "schwester_1_stuhl",
+        "schwester_2_tisch",
+        "schwester_2_stuhl"
+      ],
+      "automatisch_gebaut": true,
+      "automatische_ausstattung": true,
+      "farbe": "#e5ddf3",
+      "groesse": [
+        9.8,
+        0.04,
+        5.1
+      ],
+      "id": "Schwester",
+      "name": "Schwesternzimmer",
+      "position": [
+        5,
+        0.02,
+        4.35
+      ],
+      "statusleuchten": [
+        "Schwester1"
+      ],
+      "tueren": [
+        "Schwester_tuer"
+      ],
+      "typ": "Schwester",
+      "waende": [
+        "Schwester_wand_hinten",
+        "Schwester_wand_rechts",
+        "Schwester_wand_vorne",
+        "Schwester_wand_links"
+      ],
+      "warteplaetze": []
+    },
+    {
+      "arbeitsplaetze": [],
+      "ausstattung": [],
+      "farbe": "#f4e9cf",
+      "groesse": [
+        19.8,
+        0.05,
+        2.4
+      ],
+      "id": "Flur",
+      "name": "Flur",
+      "position": [
+        0,
+        0.025,
+        0.5
+      ],
+      "statusleuchten": [],
+      "tueren": [
+        "Arzt1_tuer",
+        "Arzt2_tuer",
+        "Rezeption_tuer",
+        "Schwester_tuer",
+        "Wartezimmer_tuer"
+      ],
+      "typ": "Flur",
+      "waende": [],
+      "warteplaetze": []
+    }
+  ]
+}

@@ -1,0 +1,86 @@
+{
+  "tueren": [
+    {
+      "breite": 1.5,
+      "id": "eingang",
+      "position": [
+        -6.25,
+        6.89999961853027
+      ],
+      "verbindung": [
+        "Rezeption",
+        "Draussen"
+      ]
+    },
+    {
+      "breite": 1.5,
+      "id": "Wartezimmer_tuer",
+      "position": [
+        -6.64999961853027,
+        -0.599999904632568
+      ],
+      "raum_id": "Wartezimmer",
+      "seite": "vorne",
+      "verbindung": [
+        "Wartezimmer",
+        "Flur"
+      ]
+    },
+    {
+      "breite": 1.5,
+      "id": "Arzt1_tuer",
+      "position": [
+        0,
+        -0.599999904632568
+      ],
+      "raum_id": "Arzt1",
+      "seite": "vorne",
+      "verbindung": [
+        "Arzt1",
+        "Flur"
+      ]
+    },
+    {
+      "breite": 1.5,
+      "id": "Arzt2_tuer",
+      "position": [
+        6.64999961853027,
+        -0.599999904632568
+      ],
+      "raum_id": "Arzt2",
+      "seite": "vorne",
+      "verbindung": [
+        "Arzt2",
+        "Flur"
+      ]
+    },
+    {
+      "breite": 1.5,
+      "id": "Rezeption_tuer",
+      "position": [
+        -4.99999952316284,
+        1.79999995231628
+      ],
+      "raum_id": "Rezeption",
+      "seite": "hinten",
+      "verbindung": [
+        "Rezeption",
+        "Flur"
+      ]
+    },
+    {
+      "breite": 1.5,
+      "id": "Schwester_tuer",
+      "position": [
+        5,
+        1.79999995231628
+      ],
+      "raum_id": "Schwester",
+      "seite": "hinten",
+      "verbindung": [
+        "Schwester",
+        "Flur"
+      ]
+    }
+  ]
+}

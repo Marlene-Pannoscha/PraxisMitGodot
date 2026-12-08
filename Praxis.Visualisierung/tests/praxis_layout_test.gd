@@ -17,8 +17,8 @@ func _initialize() -> void:
 
 func testen() -> void:
 	var layout = LAYOUT.new()
-	var ladefehler: String = layout.laden("res://praxis-layout.json")
-	pruefe(ladefehler.is_empty(), "Vollstaendiges Praxislayout wird aus einer JSON-Datei geladen")
+	var ladefehler: String = layout.laden(LAYOUT.PROJEKT_DATEI)
+	pruefe(ladefehler.is_empty(), "Vollstaendiges Praxislayout wird aus Teildateien geladen")
 	var standard = LAYOUT.new()
 	pruefe(standard.aus_json_text(layout.standard_json_text(), "Standardlayout").is_empty(), "Unveraenderliche Standardvorlage ist gueltig")
 	var geometrie = LAYOUT.new()
@@ -185,7 +185,7 @@ func testen() -> void:
 	var erneut_fehler: String = erneut.laden(test_pfad)
 	pruefe(erneut_fehler.is_empty() and erneut.als_json_text() == layout.als_json_text(), "Gespeichertes Layout ist verlustfrei wieder ladbar")
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(test_pfad))
-	layout.laden("res://praxis-layout.json")
+	layout.laden(LAYOUT.PROJEKT_DATEI)
 	var praxis = PRAXIS.instantiate()
 	praxis.layout_daten = layout.daten
 	root.add_child(praxis)
