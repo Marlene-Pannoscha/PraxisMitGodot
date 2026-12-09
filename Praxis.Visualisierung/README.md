@@ -30,6 +30,26 @@ Im Offline-Modus folgt die Animation der tatsächlich erreichten Simulationszeit
 
 ## Eine deklarative Layoutquelle
 
+Die Patientenanzeige verwendet eine rein visuelle Abstandsregel in
+[PatientenAbstand.gd](Patienten/PatientenAbstand.gd). Bewegte Figuren pruefen
+andere Patienten mit 0,8 Sekunden Vorschau und versuchen, etwa 0,7 Meter Abstand
+zwischen ihren Mittelpunkten einzuhalten. Dazu weichen sie seitlich um maximal
+0,65 Meter aus; Warten und Sitzplaetze bleiben unveraendert. Seitliche Korrekturen
+werden gegen Raumflaechen und Wandsegmente mit Tueroeffnungen geprueft.
+
+Die [Patientendarstellung.gd](Patienten/Patientendarstellung.gd) wendet diese
+Korrekturen ausschliesslich auf die angezeigten Figuren an. Timeline, SimSharp,
+Wegezeiten, Warteschlangen und Behandlung bleiben unveraendert. Am Ende eines
+Weges gilt wieder die exakte Zielposition zum vorgegebenen Zeitpunkt. Pause
+haelt auch den Ausweichzustand an; Reset loescht ihn.
+
+Dies ist eine begrenzte Abstandsoptimierung, keine garantierte physikalische
+Kollisionsfreiheit. In engen Durchgaengen, dichten Gruppen, bei grossen
+Zeitspruengen oder zusammenfallenden festen Zielplaetzen sind Ueberlagerungen
+weiterhin moeglich. Eine Kollisionspruefung gegen Moebel und Personal ist nicht
+enthalten. Der gezielte Test steht in
+[patienten_abstand_test.gd](tests/patienten_abstand_test.gd).
+
 Der Benutzer beschreibt die vollstaendige Praxis in
 [Konfiguration/Praxislayout/Aktiv/layout.json](./Konfiguration/Praxislayout/Aktiv/layout.json)
 und den dort gelisteten Teildateien. Godot fuehrt sie zusammen, validiert das

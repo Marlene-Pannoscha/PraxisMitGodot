@@ -86,6 +86,7 @@ func _ready() -> void:
 	else:
 		layout_daten = praxis_layout.daten
 	timeline.konfigurieren(layout_daten)
+	patientendarstellung.konfigurieren(layout_daten)
 	# Eingebettetes Fenster bleibt mit der 3D-Ansicht in einem Anwendungsfenster.
 	get_viewport().gui_embed_subwindows = true
 	_baue_steuerung()
