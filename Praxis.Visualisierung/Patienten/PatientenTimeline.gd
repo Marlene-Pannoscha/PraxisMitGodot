@@ -1,14 +1,17 @@
 extends RefCounted
 ## Räumliche Auswertung der Originalereignisse. Keine Behandlungs-/Queue-Logik.
 
+const SIMULATIONSEREIGNIS = preload("res://Patienten/Simulationsereignis.gd")
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
-const RAUM_WEGE: GDScript = preload("res://Raum3D/RaumWege.gd")
-var raum_wege = RAUM_WEGE.new()
+const ARBEITSPLAETZE = preload("res://Konfiguration/Arbeitsplaetze.gd")
+const ARBEITSPLATZ = preload("res://Konfiguration/Arbeitsplatz.gd")
+const RAUM_WEGE = preload("res://Raum3D/RaumWege.gd")
+var raum_wege := RAUM_WEGE.new()
 # Vector2 steht fuer die X-/Z-Ebene der Praxis in Metern.
 var STATIONEN: Dictionary = KONFIGURATION.stationen()
 var wartepositionen: Array[Vector2] = KONFIGURATION.wartepositionen()
 var arbeitsplaetze: Dictionary = {}
-var arbeitsplaetze_nach_rolle: Dictionary = {"Arzt": [], "Schwester": [], "Rezeption": []}
+var arbeitsplatzliste: ARBEITSPLAETZE
 var personal_arbeitsplaetze: Dictionary = {}
 var patienten: Dictionary = {}
 var belegung: Dictionary = {}
@@ -17,21 +20,19 @@ var aktive_plaetze: Dictionary = {}
 func _init() -> void:
 	konfigurieren(KONFIGURATION.layout())
 
-func konfigurieren(layout: Dictionary) -> void:
+func konfigurieren(layout: Dictionary, plaetze: ARBEITSPLAETZE = null, wege: RAUM_WEGE = null) -> void:
 	personal_arbeitsplaetze.clear()
-	raum_wege.konfigurieren(layout)
+	arbeitsplatzliste = plaetze if plaetze != null else ARBEITSPLAETZE.new(layout.get("arbeitsplaetze", []))
+	if wege != null:
+		raum_wege = wege
+	else:
+		raum_wege.konfigurieren(layout)
 	wartepositionen.clear()
 	for warteplatz in layout.get("warteplaetze", []):
 		wartepositionen.append(KONFIGURATION.punkt2(warteplatz["position"]))
 	arbeitsplaetze.clear()
-	for rolle in arbeitsplaetze_nach_rolle:
-		arbeitsplaetze_nach_rolle[rolle] = []
-	for platz in layout.get("arbeitsplaetze", []):
-		var platz_id := String(platz["id"])
-		arbeitsplaetze[platz_id] = platz
-		var rolle := String(platz.get("qualifikation", ""))
-		if arbeitsplaetze_nach_rolle.has(rolle):
-			arbeitsplaetze_nach_rolle[rolle].append(platz)
+	for platz in arbeitsplatzliste.alle:
+		arbeitsplaetze[platz.id] = platz.daten
 
 ## Ordnet die Mitarbeiter-Nummern des Kerns den Arbeitsplaetzen dieses Laufs zu.
 ## Die Person behaelt ihre Godot-ID, selbst wenn sie in einer anderen Rolle arbeitet.
@@ -39,43 +40,39 @@ func personal_zuordnen(plaetze: Array) -> void:
 	personal_arbeitsplaetze.clear()
 	for person in plaetze:
 		var platz_id := String(person["arbeitsplatz_id"])
-		if arbeitsplaetze.has(platz_id):
-			# Der Kern nummeriert je Einsatzrolle; stabile Person-IDs koennen davon abweichen.
-			# Entscheidend ist hier die Nummer der Behandlung, nicht der Name der Figur.
-			# Der Rueckfall auf personal_id erhaelt die Kompatibilitaet mit aelteren Plaenen.
-			personal_arbeitsplaetze[String(person.get("kern_id", person["personal_id"]))] = arbeitsplaetze[platz_id]
+		var platz := arbeitsplatzliste.finden(platz_id)
+		if platz != null:
+			# Der Kern nummeriert je Einsatzrolle. Aeltere Plaene liefern nur die Personal-ID.
+			personal_arbeitsplaetze[String(person.get("kern_id", person["personal_id"]))] = platz
 
 func arbeitsplatz_fuer_personal(rolle: String, personal_nummer: int) -> Dictionary:
+	var platz := personalarbeitsplatz(rolle, personal_nummer)
+	return platz.daten if platz != null else {}
+
+func personalarbeitsplatz(rolle: String, personal_nummer: int) -> ARBEITSPLATZ:
 	var personal_id := "%s_%d" % [rolle.to_snake_case(), personal_nummer]
 	if personal_arbeitsplaetze.has(personal_id):
 		return personal_arbeitsplaetze[personal_id]
-	var passende: Array = arbeitsplaetze_nach_rolle.get(rolle, [])
-	if passende.is_empty() or personal_nummer < 1:
-		return {}
-	return passende[(personal_nummer - 1) % passende.size()]
+	return arbeitsplatzliste.fuer_rollennummer(rolle, personal_nummer)
 
-# ROLLENWECHSEL - Konkrete Arbeitsplatz-ID aus dem Kern zuerst verwenden.
-# Die bisherige Nummernzuordnung ist nur Rueckfall fuer alte Ereignisse.
-# So folgt ein Patient dem ausgewaehlten Arbeitsplatz statt der Stammrolle der Person.
-func arbeitsplatz_aus_ereignis(ev: Dictionary, rolle: String, personal_nummer: int) -> Dictionary:
-	var platz_id := String(ev.get("arbeitsplatzId", ""))
-	if not platz_id.is_empty() and arbeitsplaetze.has(platz_id):
-		var platz: Dictionary = arbeitsplaetze[platz_id]
-		if String(platz.get("qualifikation", "")) == rolle:
-			return platz
-	return arbeitsplatz_fuer_personal(rolle, personal_nummer)
+func arbeitsplatz_aus_ereignis(ev: SIMULATIONSEREIGNIS, rolle: String, personal_nummer: int) -> ARBEITSPLATZ:
+	var platz := arbeitsplatzliste.finden(ev.arbeitsplatz_id)
+	if platz != null and platz.rolle == rolle:
+		return platz
+	return personalarbeitsplatz(rolle, personal_nummer)
 
 func laden(plan: Array) -> void:
 	patienten.clear()
 	belegung.clear()
 	aktive_plaetze.clear()
 	# Die Eingabe kommt bereits in der exakten Ausführungsreihenfolge des Kerns.
-	for ev in plan:
-		var id := str(int(ev["patientId"]))
-		if int(id) <= 0:
+	for daten in plan:
+		var ev := SIMULATIONSEREIGNIS.new(daten)
+		var id := str(ev.patient_id)
+		if ev.patient_id <= 0:
 			continue # Globale Prognosemeldungen sind keine Personen.
-		var typ := String(ev["eventTyp"])
-		var zeit := float(ev["zeit"])
+		var typ := ev.typ
+		var zeit := ev.zeit
 		if not patienten.has(id):
 			patienten[id] = []
 		var timeline: Array = patienten[id]
@@ -93,7 +90,7 @@ func laden(plan: Array) -> void:
 			timeline.append(_eintrag(zeit, vorher["station"], vorher["punkt"], typ, true, false))
 			# Der Server liefert die echte Dauer des gerade gestarteten SimSharp-Timeouts.
 			# Damit beginnt die Bewegung live, ohne ein künftiges Ereignis vorwegzunehmen.
-			var dauer := float(ev.get("bewegungsdauerMinuten", 0.0))
+			var dauer := ev.bewegungsdauer_minuten
 			var ziel := _bewegungsziel(typ)
 			if dauer > 0.0 and not ziel.is_empty():
 				var zielpunkt: Vector2 = STATIONEN[ziel] if ziel == "Ausgang" else _platz(id, ziel, ev)
@@ -119,14 +116,15 @@ func laden(plan: Array) -> void:
 
 ## Ergänzt genau ein bereits vom Kern erzeugtes Ereignis, ohne alle bisherigen
 ## Ereignisse erneut auszuwerten. Die fachliche Reihenfolge bleibt unverändert.
-func ereignis_hinzufuegen(ev: Dictionary) -> void:
+func ereignis_hinzufuegen(daten: Dictionary) -> void:
 	# Main.gd reicht hier ausschliesslich bereits erzeugte Simulationsereignisse weiter.
 	# Ankunftsabstaende werden im C#-PatientenGenerator aus patienten-konfiguration.json bestimmt.
-	var id := str(int(ev["patientId"]))
-	if int(id) <= 0:
+	var ev := SIMULATIONSEREIGNIS.new(daten)
+	var id := str(ev.patient_id)
+	if ev.patient_id <= 0:
 		return
-	var typ := String(ev["eventTyp"])
-	var zeit := float(ev["zeit"])
+	var typ := ev.typ
+	var zeit := ev.zeit
 	if not patienten.has(id):
 		patienten[id] = []
 	var patienten_timeline: Array = patienten[id]
@@ -143,7 +141,7 @@ func ereignis_hinzufuegen(ev: Dictionary) -> void:
 	elif _ist_bewegung(typ):
 		_freigeben(id)
 		_anhaengen(patienten_timeline, _eintrag(zeit, vorher["station"], vorher["punkt"], typ, true, false))
-		var dauer := float(ev.get("bewegungsdauerMinuten", 0.0))
+		var dauer := ev.bewegungsdauer_minuten
 		var ziel := _bewegungsziel(typ)
 		if dauer > 0.0 and not ziel.is_empty():
 			var zielpunkt: Vector2 = STATIONEN[ziel] if ziel == "Ausgang" else _platz(id, ziel, ev)
@@ -199,7 +197,7 @@ func _freigeben(id: String) -> void:
 		belegung[platz["station"]].erase(platz["nummer"])
 		aktive_plaetze.erase(id)
 
-func _platz(id: String, station: String, ev: Dictionary) -> Vector2:
+func _platz(id: String, station: String, ev: SIMULATIONSEREIGNIS) -> Vector2:
 	# Beide fachlichen Warteschlangen nutzen denselben sichtbaren Warteraum.
 	# Die Platzbelegung ist ausschließlich grafisch und ändert keine Modellqueue.
 	var gruppe := "Wartezimmer" if station in ["Wartezimmer", "WartezimmerSchwester", "SchwesterWarten"] else station
@@ -211,21 +209,21 @@ func _platz(id: String, station: String, ev: Dictionary) -> Vector2:
 	belegung[gruppe][nummer] = id
 	aktive_plaetze[id] = {"station": gruppe, "nummer": nummer}
 	if station == "Arzt":
-		var index := maxi(0, int(ev.get("arztId", 1)) - 1)
+		var index := maxi(0, ev.arzt_nummer - 1)
 		# Die gelieferten zwei Ärzte erhalten je ihr eigenes Zimmer.
-		var arzt_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Arzt", index + 1)
-		if not arzt_platz.is_empty():
-			return KONFIGURATION.punkt2(arzt_platz.get("patienten_position", arzt_platz["position"]))
+		var arzt_platz := arbeitsplatz_aus_ereignis(ev, "Arzt", index + 1)
+		if arzt_platz != null:
+			return arzt_platz.patienten_position
 		return STATIONEN[station]
 	if station == "Schwester":
-		var index := maxi(0, int(ev.get("schwesterId", 1)) - 1)
-		var schwester_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Schwester", index + 1)
-		if not schwester_platz.is_empty():
-			return KONFIGURATION.punkt2(schwester_platz.get("patienten_position", schwester_platz["position"]))
+		var index := maxi(0, ev.schwester_nummer - 1)
+		var schwester_platz := arbeitsplatz_aus_ereignis(ev, "Schwester", index + 1)
+		if schwester_platz != null:
+			return schwester_platz.patienten_position
 		return STATIONEN[station]
 	if station == "Rezeption":
-		var rezeption_platz: Dictionary = arbeitsplatz_aus_ereignis(ev, "Rezeption", nummer + 1)
-		return KONFIGURATION.punkt2(rezeption_platz.get("patienten_position", rezeption_platz["position"])) if not rezeption_platz.is_empty() else STATIONEN[station] + Vector2(nummer * 0.7, 0)
+		var rezeption_platz := arbeitsplatz_aus_ereignis(ev, "Rezeption", nummer + 1)
+		return rezeption_platz.patienten_position if rezeption_platz != null else STATIONEN[station] + Vector2(nummer * 0.7, 0)
 	if gruppe == "Wartezimmer":
 		# Die ersten sieben Plaetze liegen genau auf den sichtbaren Stuehlen.
 		if nummer < wartepositionen.size():

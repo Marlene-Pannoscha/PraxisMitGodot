@@ -16,6 +16,10 @@ const STEUERUNG = preload("res://UI/Steuerung.gd")
 const PRAXIS_3D = preload("res://Raum3D/Praxis.tscn")
 const KONFIGURATION = preload("res://Konfiguration/KonfigurationLader.gd")
 const PRAXIS_LAYOUT = preload("res://PraxisLayout.gd")
+const ARBEITSPLAETZE = preload("res://Konfiguration/Arbeitsplaetze.gd")
+var arbeitsplatzliste: ARBEITSPLAETZE
+var raum_wege := preload("res://Raum3D/RaumWege.gd").new()
+var personaldarstellung := preload("res://Personal/Personaldarstellung.gd").new()
 var layout_daten: Dictionary = KONFIGURATION.layout()
 const ANSICHT := Rect2(22, 110, 1236, 510)
 var kamera: Camera3D
@@ -29,6 +33,7 @@ var schnelllauf_button: Button
 var auswertungsfenster := preload("res://Auswertung/AuswertungsFenster.gd").new()
 var _vergleichsplan_basis := {}
 var oeffnungsdauer_dialog := preload("res://UI/OeffnungsdauerDialog.gd").new()
+var diagnose := preload("res://UI/Diagnose.gd").new()
 var nur_simulation: bool:
 	get: return sitzung.nur_simulation
 
@@ -50,7 +55,8 @@ var patienten_welt: Node3D
 var patienten_figuren: Dictionary = patientendarstellung.figuren
 var gruppen_blasen: Array[Node3D] = patientengruppen.blasen
 var zimmer_leuchten: Dictionary = {}
-var personal_figuren: Array[Node3D] = []
+var personal_figuren: Array[Node3D]:
+	get: return personaldarstellung.figuren
 var personal_plan: Array = []
 # Startvorlagen liefern Identitaet, Qualifikationen und Aussehen. Die aktive
 # personal_plan speichert Startplaetze; die aktuelle Arbeitsplatzreservierung verwaltet der Kern.
@@ -86,6 +92,8 @@ func _ready() -> void:
 		push_error(layout_fehler)
 	else:
 		layout_daten = praxis_layout.daten
+	arbeitsplatzliste = ARBEITSPLAETZE.new(layout_daten["arbeitsplaetze"])
+	raum_wege.konfigurieren(layout_daten)
 	timeline.konfigurieren(layout_daten)
 	patientendarstellung.konfigurieren(layout_daten)
 	# Eingebettetes Fenster bleibt mit der 3D-Ansicht in einem Anwendungsfenster.
@@ -120,6 +128,7 @@ func _modus_wechseln(index: int) -> void:
 	sitzung.modus_wechseln(index == 0, _simulation_zustand, _simulation_ereignis)
 	personal_button.disabled = not offline_modus
 	add_child(simulation)
+	diagnose.verbinden(simulation)
 	if offline_modus and simulation.has_method("LayoutKonfigurationSetzen"):
 		simulation.LayoutKonfigurationSetzen(maxi(1, praxis_layout.anzahl("Arzt")),
 			maxi(1, praxis_layout.anzahl("Schwester")), maxi(1, praxis_layout.anzahl("Rezeption")),
@@ -268,7 +277,7 @@ func _baue_personal() -> String:
 ## behandelter Patient denselben Arbeitsplatz als Ziel verwenden.
 func _personalplan_anwenden(plaetze: Array) -> void:
 	personal_plan = plaetze
-	personal_figuren = PERSONAL_VERWALTUNG.erstellen(patienten_welt, plaetze)
+	personaldarstellung.erstellen(patienten_welt, plaetze)
 	if offline_modus:
 		timeline.personal_zuordnen(plaetze)
 		_aktualisiere_personalzustand()
@@ -279,13 +288,11 @@ func _personalplan_anwenden(plaetze: Array) -> void:
 # Patientenwegezeiten bleiben bislang separat konfigurierte feste Zeiten.
 func _dynamischen_personalplan_anwenden(plan: Dictionary) -> String:
 	var wege: Array = []
-	for von in layout_daten["arbeitsplaetze"]:
-		for nach in layout_daten["arbeitsplaetze"]:
-			if von["id"] == nach["id"]:
+	for von in arbeitsplatzliste.alle:
+		for nach in arbeitsplatzliste.alle:
+			if von.id == nach.id:
 				continue
-			var start := KONFIGURATION.punkt2(von["position"])
-			var ziel := KONFIGURATION.punkt2(nach["position"])
-			wege.append({"von": von["id"], "nach": nach["id"], "punkte": timeline.raum_wege.wegpunkte(start, ziel)})
+			wege.append({"von": von.id, "nach": nach.id, "punkte": raum_wege.wegpunkte(von.position, nach.position)})
 	var personen: Array = plan.get("personen", PERSONAL_VERWALTUNG.personen_aus_plan(plan["plaetze"]))
 	var vergleichswege: Array = []
 	for weg in wege:
@@ -310,20 +317,12 @@ func _aktualisiere_personalzustand() -> void:
 		return
 	var freie_am_platz := {}
 	for zustand in simulation.PersonalZustaendeLesen():
-		for figur in personal_figuren:
-			if figur.personal_id == String(zustand["id"]):
-				var platz_id := String(zustand["standortId"])
-				var winkel := 0.0
-				for platz in layout_daten["arbeitsplaetze"]:
-					if platz["id"] == platz_id:
-						winkel = deg_to_rad(float(platz["winkel_grad"]))
-				figur.simulationszustand_anwenden(zustand, winkel)
-				if String(zustand["zustand"]) == "Frei":
-					var id := String(zustand["standortId"])
-					if not freie_am_platz.has(id):
-						freie_am_platz[id] = []
-					freie_am_platz[id].append(figur)
-				break
+		var figur := personaldarstellung.zustand_anwenden(zustand, arbeitsplatzliste)
+		if figur != null and String(zustand["zustand"]) == "Frei":
+			var id := String(zustand["standortId"])
+			if not freie_am_platz.has(id):
+				freie_am_platz[id] = []
+			freie_am_platz[id].append(figur)
 	# Freie Personen koennen denselben zuletzt benutzten Arbeitsplatz behalten.
 	# Nur ihre 3D-Modelle leicht auseinanderziehen; Kernstandort und Einsatz bleiben gleich.
 	for id in freie_am_platz:
@@ -334,10 +333,7 @@ func _aktualisiere_personalzustand() -> void:
 			figuren[index].position.x += (float(index) - float(figuren.size() - 1) * 0.5) * 0.85
 
 func _entferne_personal() -> void:
-	for figur in personal_figuren:
-		figur.visible = false
-		figur.queue_free()
-	personal_figuren.clear()
+	personaldarstellung.zuruecksetzen()
 	personal_plan.clear()
 	timeline.personal_zuordnen([])
 

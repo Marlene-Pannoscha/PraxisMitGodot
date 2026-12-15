@@ -25,9 +25,10 @@ static func bauen(haupt: Control) -> void:
 	kopf.add_child(untertitel)
 	# Gemeinsame Zeile statt einzeln positionierter, ueberlappender Buttons.
 	var werkzeuge := HBoxContainer.new()
-	werkzeuge.position = Vector2(656, 30)
+	werkzeuge.position = Vector2(528, 30)
 	werkzeuge.add_theme_constant_override("separation", 10)
 	haupt.add_child(werkzeuge)
+	werkzeuge.add_child(haupt.diagnose)
 	haupt.modus_auswahl = OptionButton.new()
 	haupt.modus_auswahl.custom_minimum_size = Vector2(250, 44)
 	haupt.modus_auswahl.add_item("Offline · direkt in Godot")
