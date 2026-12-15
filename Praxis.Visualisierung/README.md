@@ -190,8 +190,13 @@ beschaeftigt, mit Standort, Ziel und aktueller Aufgabe. Alle individuellen
 Qualifikationen werden beruecksichtigt, unabhaengig von der Personal-ID.
 
 Eine Aufgabe reserviert gleichzeitig eine passende freie Person und einen
-zufaellig gewaehlten freien Arbeitsplatz der benoetigten Rolle. Person und Platz
-bleiben waehrend Weg und Behandlung gebunden. Ohne neue Aufgabe bleibt freies
+freien Arbeitsplatz der benoetigten Rolle. Arzt und Schwester bevorzugen dabei
+ihren eigenen konfigurierten Startarbeitsplatz. Ist dieser nicht verfuegbar,
+waehlt der Rollenpool einen anderen freien geeigneten Raum mit einem eigenen,
+reproduzierbaren Zufallsgenerator. Pro Arzt-/Schwesterraum darf nur eine Aufgabe
+reserviert sein, auch wenn dort mehrere Arbeitsplaetze stehen. Das gilt bereits
+waehrend des Personalweges und bis zum Aufgabenende. Mehrere Rezeptionstische im
+gleichen Empfang koennen weiterhin parallel arbeiten. Ohne neue Aufgabe bleibt freies
 Personal am aktuellen Standort. Ein Abbruch waehrend des Weges gibt die Person
 erst nach ihrer Ankunft frei. Nach Feierabend werden keine neuen Behandlungen
 begonnen; laufende Behandlungen werden abgeschlossen.
@@ -207,6 +212,40 @@ Das vorhandene Prognosemodell schaetzt weiterhin mit getrennten Rollenkapazitaet
 Es ist eine Naeherung und bildet die gemeinsame Verfuegbarkeit mehrfach
 qualifizierter Personen sowie alle neuen Personalwege noch nicht exakt ab.
 
+### Rollenvergleich nach einem abgeschlossenen Lauf
+
+Personal und Raeume werden vor dem Start ueber Personalfenster und Baumodus
+vorbereitet. Der Reiter Rollenvergleich uebernimmt genau diese Besetzung, die
+Startplaetze, den Grundriss, die Wege und die gewaehlte Oeffnungsdauer. Dort werden
+keine zusaetzlichen Raeume angelegt. Der Button zum Berechnen startet einen
+getrennten Godot-Prozess; die abgeschlossene Live-Simulation bleibt unveraendert.
+
+Angeboten werden die Ausgangsbesetzung sowie je ein passender Personalzugang und
+Personalabgang pro Stammrolle. Zusaetzliche Aerzte und Schwestern setzen einen
+bereits vorbereiteten freien geeigneten Raum voraus. Ein weiterer Tisch in einem
+belegten Behandlungsraum reicht nicht. Zusaetzliche Personen besitzen nur die
+Qualifikation ihrer Stammrolle. Beim Abgang wird die entfernte Personen-ID genannt;
+alle vorhandenen Raeume bleiben erhalten.
+
+Jede Variante wird mit und ohne Rollenwechsel berechnet. Auch abweichende
+Start-Einsatzrollen behalten denselben physischen Startort; ohne Rollenwechsel
+wird die Person nur fuer ihre Stammrolle eingesetzt. Fehlende Messwerte werden
+als nicht definiert dargestellt. Bei unterschiedlichen Abschlusszahlen beziehen
+sich Mittelwerte auf unterschiedliche Gruppen bedienter Patienten. Das bestehende
+Prognosemodell verwendet weiterhin mindestens eine Kapazitaet je Rolle; der echte
+Personalpool enthaelt hingegen ausschliesslich die verbliebenen Personen.
+
+Die Diagramme werden in der Oberflaeche angezeigt und koennen per Screenshot
+festgehalten werden. Eine eigene PNG-Exportfunktion ist nicht vorgesehen.
+Bereits gespeicherte Bilder bleiben erhalten.
+
+Die Darstellung ist in zwei Control-Klassen getrennt: RollenvergleichDiagramm
+zeichnet die Zeitdifferenzen, PersonalAuslastungsDiagramm die gestapelten
+Personenanteile. Beide halten ihre Anzeigedaten in Klassenattributen und zeichnen
+direkt mit Godot. Eine separate Zeichenhilfe ist nicht erforderlich.
+VergleichWorker bleibt der SceneTree-Einstiegspunkt des eigenen Berechnungsprozesses,
+damit statische Simulationseinstellungen des Hauptfensters unveraendert bleiben.
+
 Die zentrale Personalvorlagen-Matrix lautet:
 
 | ID | Stammrolle | Erlaubte Rollen |
@@ -220,7 +259,7 @@ Die zentrale Personalvorlagen-Matrix lautet:
 
 Das sind Vorlagen, keine automatisch eingestellten sechs Personen. Die Zahlenfelder
 bestimmen die Besetzung. Aufgaben werden unter den aktuell ausfuehrbaren Anfragen
-nach Arzt, Schwester, Rezeption sortiert, danach nach Patientenprioritaet und FIFO.
+nach Arzt, Schwester, Rezeption sortiert, innerhalb jeder Rolle nach Anforderungsreihenfolge (FIFO).
 Unter den geeigneten freien Personen wird zuerst die passende Stammrolle bevorzugt.
 Ist keine Stammkraft frei, hilft anderes qualifiziertes Personal aus. Innerhalb
 beider Gruppen werden weniger erlaubte Rollen bevorzugt; bei gleicher Anzahl bleibt

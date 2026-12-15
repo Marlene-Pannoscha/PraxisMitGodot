@@ -12,6 +12,7 @@ internal static class DynamischesPersonalTests
 
     public static void Pruefe()
     {
+        RaumzuordnungTests.Pruefe();
         var person = new PersonalDefinition("team_alpha", "Rezeption", new[] { "Rezeption", "Schwester" });
         var plaetze = new[] { new PersonalArbeitsplatz("R", "Rezeption", "Empfang", 0, 0),
             new PersonalArbeitsplatz("S", "Schwester", "Vorbereitung", 60, 0) };
@@ -84,7 +85,7 @@ internal static class DynamischesPersonalTests
         PruefeFeierabend(plan);
 
         PruefeTageslauf();
-        Console.WriteLine("DYNAMISCHES PERSONAL: BESTANDEN (Zustand, Wege, Reservierung, Zufall und echter Tageslauf)");
+        Console.WriteLine("DYNAMISCHES PERSONAL: BESTANDEN (Zustand, Wege, Raumreservierung, Ausweichwahl und echter Tageslauf)");
     }
 
     private static void PruefeFeierabend(PersonalEinsatzplan plan)
@@ -157,6 +158,9 @@ internal static class DynamischesPersonalTests
             var gebunden = snapshots.Where(p => p.Zustand != PersonalStatus.Frei).ToArray();
             Sicher(gebunden.Select(p => p.ZielId ?? p.StandortId).Distinct().Count() == gebunden.Length,
                 "Arbeitsplatz waehrend Weg/Behandlung doppelt reserviert");
+            var medizin = gebunden.Where(p => p.Aufgabe is "Arzt" or "Schwester").ToArray();
+            Sicher(medizin.Select(p => plaetze.Single(a => a.Id == (p.ZielId ?? p.StandortId)).RaumId)
+                .Distinct().Count() == medizin.Length, "Behandlungsraum doppelt reserviert");
             foreach (var p in snapshots)
             {
                 Sicher(aktiv.Single(a => a.Id == p.Id).Qualifikationen.Contains(p.Rolle), "Unqualifizierte Aufgabe");

@@ -27,6 +27,7 @@ var statistik_label: Label
 var auswertung_button: Button
 var schnelllauf_button: Button
 var auswertungsfenster := preload("res://Auswertung/AuswertungsFenster.gd").new()
+var _vergleichsplan_basis := {}
 var oeffnungsdauer_dialog := preload("res://UI/OeffnungsdauerDialog.gd").new()
 var nur_simulation: bool:
 	get: return sitzung.nur_simulation
@@ -286,13 +287,28 @@ func _dynamischen_personalplan_anwenden(plan: Dictionary) -> String:
 			var ziel := KONFIGURATION.punkt2(nach["position"])
 			wege.append({"von": von["id"], "nach": nach["id"], "punkte": timeline.raum_wege.wegpunkte(start, ziel)})
 	var personen: Array = plan.get("personen", PERSONAL_VERWALTUNG.personen_aus_plan(plan["plaetze"]))
-	return simulation.PersonalEinsatzplanAnwenden(personen, layout_daten["arbeitsplaetze"], plan["plaetze"], wege)
+	var vergleichswege: Array = []
+	for weg in wege:
+		var punkte: Array = []
+		for punkt in weg["punkte"]:
+			punkte.append([punkt.x, punkt.y])
+		vergleichswege.append({"von": weg["von"], "nach": weg["nach"], "punkte": punkte})
+	var starts: Array = []
+	for platz in plan["plaetze"]:
+		starts.append({"personal_id": platz["personal_id"], "arbeitsplatz_id": platz["arbeitsplatz_id"]})
+	var vergleichsplan := {"personen": personen.duplicate(true), "starts": starts,
+		"arbeitsplaetze": layout_daten["arbeitsplaetze"].duplicate(true), "wege": vergleichswege}
+	var kern_fehler: String = simulation.PersonalEinsatzplanAnwenden(personen, layout_daten["arbeitsplaetze"], plan["plaetze"], wege)
+	if kern_fehler.is_empty():
+		_vergleichsplan_basis = vergleichsplan
+	return kern_fehler
 
 # Stabile Personen-ID statt Rollen-Nummer zum Wiederfinden der Figur verwenden.
 # Eine Schwesterfigur bleibt dieselbe Person, auch wenn sie jetzt Rezeption uebernimmt.
 func _aktualisiere_personalzustand() -> void:
 	if not offline_modus or not is_instance_valid(simulation) or not simulation.has_method("PersonalZustaendeLesen"):
 		return
+	var freie_am_platz := {}
 	for zustand in simulation.PersonalZustaendeLesen():
 		for figur in personal_figuren:
 			if figur.personal_id == String(zustand["id"]):
@@ -302,7 +318,20 @@ func _aktualisiere_personalzustand() -> void:
 					if platz["id"] == platz_id:
 						winkel = deg_to_rad(float(platz["winkel_grad"]))
 				figur.simulationszustand_anwenden(zustand, winkel)
+				if String(zustand["zustand"]) == "Frei":
+					var id := String(zustand["standortId"])
+					if not freie_am_platz.has(id):
+						freie_am_platz[id] = []
+					freie_am_platz[id].append(figur)
 				break
+	# Freie Personen koennen denselben zuletzt benutzten Arbeitsplatz behalten.
+	# Nur ihre 3D-Modelle leicht auseinanderziehen; Kernstandort und Einsatz bleiben gleich.
+	for id in freie_am_platz:
+		var figuren: Array = freie_am_platz[id]
+		if figuren.size() < 2:
+			continue
+		for index in range(figuren.size()):
+			figuren[index].position.x += (float(index) - float(figuren.size() - 1) * 0.5) * 0.85
 
 func _entferne_personal() -> void:
 	for figur in personal_figuren:
@@ -694,6 +723,9 @@ func _simulation_zustand(zustand: Dictionary) -> void:
 
 func _aktualisiere_auswertung() -> void:
 	if sitzung.abgeschlossen and auswertung_button.disabled:
+		var vergleichsplan := _vergleichsplan_basis.duplicate(true)
+		vergleichsplan["oeffnungsdauerMinuten"] = sitzung.oeffnungsdauer
+		auswertungsfenster.vergleich_vorbereiten(vergleichsplan)
 		auswertungsfenster.aktualisieren(simulationslauf, simulation.StationsberichtLesen())
 		auswertung_button.disabled = false
 	schnelllauf_button.disabled = not (simulation_bereit and offline_modus)

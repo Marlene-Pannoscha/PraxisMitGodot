@@ -60,8 +60,21 @@ func _testen() -> void:
 	szene.simulation.Fortschalten(0.1)
 	_pruefe(button.disabled, "Auswertung während des Laufs gesperrt")
 	szene.simulation.Fortschalten(10000.0)
+	var aerzte: Array = szene.personal_figuren.filter(func(f): return f.modell == "Arzt")
+	_pruefe(aerzte.size() == 2 and aerzte.all(func(f): return f.visible),
+		"Beide eingestellten Aerzte bleiben nach dem Lauf sichtbar")
+	_pruefe(aerzte[0].position.distance_to(aerzte[1].position) > 0.5,
+		"Freie Aerzte am selben Arbeitsplatz liegen in der Darstellung nicht uebereinander")
+	for person in szene.simulation.PersonalZustaendeLesen():
+		if String(person["id"]) in ["A1", "A2"]:
+			var erwartet := "arzt_1" if String(person["id"]) == "A1" else "arzt_2"
+			_pruefe(String(person["standortId"]) == erwartet,
+				"Die Standardaerzte beenden den Lauf in ihren unterschiedlichen eigenen Raeumen")
 	_pruefe(not button.disabled, "Vollständiger Lauf schaltet die Auswertung frei")
 	button.pressed.emit()
+	if DisplayServer.get_name() == "headless":
+		# Ohne Bildschirm begrenzt popup_centered auf die Mindestgroesse.
+		fenster.size = Vector2i(1020, 690).min(Vector2i(root.get_visible_rect().size) - Vector2i(40, 76))
 	await process_frame
 	_pruefe(fenster.visible, "Auswertungsbutton öffnet das Fenster")
 	var sichtbereich := Rect2i(Vector2i.ZERO, Vector2i(root.get_visible_rect().size))
@@ -69,17 +82,57 @@ func _testen() -> void:
 	_pruefe(sichtbereich.encloses(fensterbereich), "Fenster %s passt in Ansicht %s" % [fensterbereich, sichtbereich])
 	_pruefe(fenster.get_ok_button().get_global_rect().end.y <= fenster.size.y, "Schließen bleibt erreichbar")
 	var tabs := fenster.find_children("*", "TabContainer", true, false)
-	_pruefe(tabs.size() == 1 and tabs[0].get_tab_count() == 3, "Drei Stationsreiter vorhanden")
+	_pruefe(tabs.size() == 1 and tabs[0].get_tab_count() == 4, "Drei Stationsreiter und Rollenvergleich vorhanden")
 	if tabs.size() == 1:
-		for index in range(tabs[0].get_tab_count()):
+		for index in range(3):
 			tabs[0].current_tab = index
 			await process_frame
 			var tab: ScrollContainer = tabs[0].get_tab_control(index)
 			var diagramme := tab.get_child(0)
 			_pruefe(tab.size.y > 0.0 and diagramme.get_child_count() == 2,
 				"Jeder Stationsreiter zeigt zwei Diagrammkarten")
-			if sichtbereich.size.y >= 780:
-				_pruefe(not tab.get_v_scroll_bar().visible, "Beide Diagramme passen bei normaler Fensterhöhe")
+			if diagramme.size.y > tab.size.y:
+				_pruefe(tab.get_v_scroll_bar().visible, "Zu hohe Stationsdiagramme sind scrollbar")
+				tab.scroll_vertical = 100000
+				await process_frame
+				_pruefe(tab.get_global_rect().encloses(diagramme.get_child(1).get_global_rect()),
+					"Die untere Stationsgrafik bleibt vollstaendig erreichbar")
+		tabs[0].current_tab = 3
+		await process_frame
+		var vorher: Dictionary = szene.simulation.PersonalzahlenLesen().duplicate(true)
+		var vorher_ereignisse: Array = szene.simulation.AuswertungsereignisseLesen().duplicate(true)
+		fenster.get("_vergleich_berechnen").pressed.emit()
+		var ende := Time.get_ticks_msec() + 60000
+		while fenster.get("_vergleichsdaten").is_empty() and fenster.get("_vergleich_prozess") >= 0 and Time.get_ticks_msec() < ende:
+			await create_timer(0.05).timeout
+		_pruefe(szene.simulation.PersonalzahlenLesen() == vorher and szene.simulation.AuswertungsereignisseLesen() == vorher_ereignisse,
+			"Der getrennte Vergleich veraendert weder Live-Besetzung noch abgeschlossenen Lauf")
+		_pruefe(tabs[0].get_tab_title(3) == "Rollenvergleich" and
+			fenster.get("_vergleichsdaten").size() == 5,
+			"Zwei Arztzimmer erlauben Basis, Rezeptionszugang und drei Abgaenge; keine neuen Raeume")
+		var vergleiche: Array = fenster.get("_vergleichsdaten")
+		for i in range(vergleiche.size()):
+			fenster.get("_vergleichsauswahl").select(i)
+			fenster.get("_vergleichsauswahl").item_selected.emit(i)
+			var varianten: Array = vergleiche[i]["varianten"]
+			var werte := "%s → %s" % [fenster._wert_text(varianten[0]["gesamtprozesszeit"]), fenster._wert_text(varianten[1]["gesamtprozesszeit"])]
+			_pruefe(werte in fenster.get("_vergleichszahlen").text,
+				"Szenario %d zeigt seine berechneten Prozesszeiten" % i)
+			var ohne_diagramm: Control = fenster.get("_ohne_auslastungsdiagramm")
+			var mit_diagramm: Control = fenster.get("_mit_auslastungsdiagramm")
+			_pruefe(ohne_diagramm._titel == "Ohne Rollenwechsel" and mit_diagramm._titel == "Mit Rollenwechsel",
+				"Die beiden Auslastungsdiagramme unterscheiden die Rollenwechselvarianten")
+			_pruefe(ohne_diagramm._behandlung == varianten[0]["personenauslastungProzent"] and
+				ohne_diagramm._bewegung == varianten[0]["wegeauslastungProPersonProzent"] and
+				mit_diagramm._behandlung == varianten[1]["personenauslastungProzent"] and
+				mit_diagramm._bewegung == varianten[1]["wegeauslastungProPersonProzent"],
+				"Gestapelte Zeitanteile kommen jeweils aus derselben Variante")
+			if int(varianten[0]["personal"]["Arzt"]) == 3:
+				_pruefe(false, "Ohne vorbereiteten dritten Raum darf kein Arztszenario erscheinen")
+			if int(varianten[0]["personal"]["Rezeption"]) == 0:
+				_pruefe(varianten[0]["gesamtprozesszeit"] == null and "keine Fälle" in fenster.get("_vergleichszahlen").text,
+					"Fehlende Rolle ohne Rollenwechsel ergibt keine irrefuehrende Null-Wartezeit")
+		tabs[0].current_tab = 0
 		fenster.size = Vector2i(610, 470)
 		await process_frame
 		var kleiner_tab: ScrollContainer = tabs[0].get_current_tab_control()

@@ -1,0 +1,478 @@
+{
+  "vergleich": "Vorbereiteter Grundriss mit/ohne Rollenwechsel",
+  "seed": 42,
+  "oeffnungsdauerMinuten": 480,
+  "resultate": [
+    {
+      "szenario": "Ausgangsbesetzung dieses Laufs",
+      "hinweis": "Vor dem Lauf vorbereiteter Grundriss; eine Person je Behandlungsraum.",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 4.551102637733922,
+          "wartezeitSchwester": 3.574248320333332,
+          "wartezeitArzt": 13.346729530704229,
+          "gesamtprozesszeit": 35.619744693169025,
+          "maximaleWartezeitRezeption": 18.68132528000001,
+          "maximaleWartezeitSchwester": 22.794090438333342,
+          "maximaleWartezeitArzt": 46.05536655833336,
+          "maximaleGesamtprozesszeit": 86.14694246500002,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 46.812136351822936,
+          "personenauslastungProzent": {
+            "R1": 43.28375961250001,
+            "S1": 38.08710428229166,
+            "A1": 52.43105005416668,
+            "A2": 53.44663145833332
+          },
+          "wegeauslastungProzent": 0.09548610283267203,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.3819444113306881,
+            "S1": 0,
+            "A1": 0,
+            "A2": 0
+          }
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 4,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 2.024366116769006,
+          "wartezeitSchwester": 3.570232763238092,
+          "wartezeitArzt": 14.13746914307512,
+          "gesamtprozesszeit": 32.349143818849775,
+          "maximaleWartezeitRezeption": 11.88580578666668,
+          "maximaleWartezeitSchwester": 21.13912605499999,
+          "maximaleWartezeitArzt": 45.592629706666685,
+          "maximaleGesamtprozesszeit": 71.23153441499997,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 46.81213635182296,
+          "personenauslastungProzent": {
+            "R1": 37.06774613645833,
+            "S1": 40.303592628124996,
+            "A1": 51.16775452743054,
+            "A2": 58.709452115277784
+          },
+          "wegeauslastungProzent": 0.6016632701003596,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.6963943841089567,
+            "S1": 1.442469637864384,
+            "A1": 0.2677890584280977,
+            "A2": 0
+          }
+        }
+      ],
+      "raeume": {
+        "Rezeption": 1,
+        "Schwester": 1,
+        "Arzt": 2
+      }
+    },
+    {
+      "szenario": "Eine weitere Rezeption (R2)",
+      "hinweis": "Personalzugang: R2 ist nur fuer Rezeption qualifiziert. Startplatz: rezeption_2. Der vorbereitete Grundriss bleibt erhalten.",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel",
+          "personal": {
+            "Rezeption": 2,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 0.3701552950584812,
+          "wartezeitSchwester": 3.189407812761902,
+          "wartezeitArzt": 14.45124596805164,
+          "gesamtprozesszeit": 29.816785804272307,
+          "maximaleWartezeitRezeption": 3.539873871666657,
+          "maximaleWartezeitSchwester": 22.71719402166667,
+          "maximaleWartezeitArzt": 50.635560588333334,
+          "maximaleGesamtprozesszeit": 87.75432296,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 37.449709081458316,
+          "personenauslastungProzent": {
+            "R1": 21.19982018020836,
+            "S1": 38.08710428229166,
+            "A1": 53.13369708680556,
+            "A2": 52.74398442569443,
+            "R2": 22.08393943229165
+          },
+          "wegeauslastungProzent": 0.04583332935968504,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.1400462841545929,
+            "S1": 0,
+            "A1": 0,
+            "A2": 0,
+            "R2": 0.08912036264383232
+          }
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 2,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 5,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 0.3701552950584812,
+          "wartezeitSchwester": 3.189407812761902,
+          "wartezeitArzt": 14.45124596805164,
+          "gesamtprozesszeit": 29.816785804272307,
+          "maximaleWartezeitRezeption": 3.539873871666657,
+          "maximaleWartezeitSchwester": 22.71719402166667,
+          "maximaleWartezeitArzt": 50.635560588333334,
+          "maximaleGesamtprozesszeit": 87.75432296,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 37.449709081458316,
+          "personenauslastungProzent": {
+            "R1": 15.768156553819454,
+            "S1": 38.08710428229166,
+            "A1": 47.372466647916674,
+            "A2": 58.50521486458332,
+            "R2": 27.515603058680558
+          },
+          "wegeauslastungProzent": 0.048379625435219197,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.0700231420773001,
+            "S1": 0,
+            "A1": 0,
+            "A2": 0,
+            "R2": 0.17187498509879587
+          }
+        }
+      ],
+      "raeume": {
+        "Rezeption": 1,
+        "Schwester": 1,
+        "Arzt": 2
+      }
+    },
+    {
+      "szenario": "Eine Rezeption weniger (R1 entfaellt)",
+      "hinweis": "Personalabgang: R1. Alle vorbereiteten Raeume bleiben erhalten. Ohne Rollenwechsel koennen Aufgaben einer vollstaendig fehlenden Rolle nicht bedient werden. Mittelwerte nur fuer tatsaechlich bediente Faelle interpretieren. Prognose-Naeherung: Das bisherige Prognosemodell nimmt weiterhin mindestens eine Kapazitaet je Rolle an.",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel",
+          "personal": {
+            "Rezeption": 0,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 0,
+          "arztAbgeschlossen": 0,
+          "abgebrochen": 71,
+          "wartezeitRezeption": null,
+          "wartezeitSchwester": null,
+          "wartezeitArzt": null,
+          "gesamtprozesszeit": null,
+          "maximaleWartezeitRezeption": null,
+          "maximaleWartezeitSchwester": null,
+          "maximaleWartezeitArzt": null,
+          "maximaleGesamtprozesszeit": null,
+          "messungen": {
+            "wartezeitRezeption": 0,
+            "wartezeitSchwester": 0,
+            "wartezeitArzt": 0,
+            "gesamtprozesszeit": 0
+          },
+          "behandlungsauslastungProzent": 0,
+          "personenauslastungProzent": {
+            "S1": 0,
+            "A1": 0,
+            "A2": 0
+          },
+          "wegeauslastungProzent": 0,
+          "wegeauslastungProPersonProzent": {
+            "S1": 0,
+            "A1": 0,
+            "A2": 0
+          }
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 0,
+            "Schwester": 1,
+            "Arzt": 2
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 29.57823922182748,
+          "wartezeitSchwester": 3.9653209040952366,
+          "wartezeitArzt": 7.029702751173711,
+          "gesamtprozesszeit": 69.69634858525822,
+          "maximaleWartezeitRezeption": 67.96172741833334,
+          "maximaleWartezeitSchwester": 14.918933133333326,
+          "maximaleWartezeitArzt": 35.386631480000005,
+          "maximaleGesamtprozesszeit": 154.597375725,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 62.41618180243054,
+          "personenauslastungProzent": {
+            "S1": 64.31457972013885,
+            "A1": 59.56889124618055,
+            "A2": 63.36507444097222
+          },
+          "wegeauslastungProzent": 1.0501920540104601,
+          "wegeauslastungProPersonProzent": {
+            "S1": 2.404643305278879,
+            "A1": 0.7459328567525018,
+            "A2": 0
+          }
+        }
+      ],
+      "raeume": {
+        "Rezeption": 1,
+        "Schwester": 1,
+        "Arzt": 2
+      }
+    },
+    {
+      "szenario": "Eine Schwester weniger (S1 entfaellt)",
+      "hinweis": "Personalabgang: S1. Alle vorbereiteten Raeume bleiben erhalten. Ohne Rollenwechsel koennen Aufgaben einer vollstaendig fehlenden Rolle nicht bedient werden. Mittelwerte nur fuer tatsaechlich bediente Faelle interpretieren. Prognose-Naeherung: Das bisherige Prognosemodell nimmt weiterhin mindestens eine Kapazitaet je Rolle an.",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 0,
+            "Arzt": 2
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 36,
+          "arztAbgeschlossen": 36,
+          "abgebrochen": 35,
+          "wartezeitRezeption": 3.0591266506451595,
+          "wartezeitSchwester": null,
+          "wartezeitArzt": 4.0419069635185165,
+          "gesamtprozesszeit": 20.457947950879635,
+          "maximaleWartezeitRezeption": 12.212427114999997,
+          "maximaleWartezeitSchwester": null,
+          "maximaleWartezeitArzt": 29.690325166666668,
+          "maximaleGesamtprozesszeit": 38.974735640000006,
+          "messungen": {
+            "wartezeitRezeption": 93,
+            "wartezeitSchwester": 0,
+            "wartezeitArzt": 36,
+            "gesamtprozesszeit": 36
+          },
+          "behandlungsauslastungProzent": 30.748575671064838,
+          "personenauslastungProzent": {
+            "R1": 36.88735849097224,
+            "A1": 29.437013755555565,
+            "A2": 25.921354766666685
+          },
+          "wegeauslastungProzent": 0.10185184302152395,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.30555552906457184,
+            "A1": 0,
+            "A2": 0
+          }
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 0,
+            "Arzt": 2
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 71,
+          "arztAbgeschlossen": 71,
+          "abgebrochen": 0,
+          "wartezeitRezeption": 29.582856547280702,
+          "wartezeitSchwester": 3.958497678571429,
+          "wartezeitArzt": 7.026631865704226,
+          "gesamtprozesszeit": 69.69732787173707,
+          "maximaleWartezeitRezeption": 67.97545000333332,
+          "maximaleWartezeitSchwester": 14.905210548333343,
+          "maximaleWartezeitArzt": 35.386631480000005,
+          "maximaleGesamtprozesszeit": 154.61109831,
+          "messungen": {
+            "wartezeitRezeption": 114,
+            "wartezeitSchwester": 35,
+            "wartezeitArzt": 71,
+            "gesamtprozesszeit": 71
+          },
+          "behandlungsauslastungProzent": 62.416181802430565,
+          "personenauslastungProzent": {
+            "R1": 63.60943677326386,
+            "A1": 60.27403419305558,
+            "A2": 63.36507444097226
+          },
+          "wegeauslastungProzent": 0.9823860960714765,
+          "wegeauslastungProPersonProzent": {
+            "R1": 2.2203226520284614,
+            "A1": 0.726835636185968,
+            "A2": 0
+          }
+        }
+      ],
+      "raeume": {
+        "Rezeption": 1,
+        "Schwester": 1,
+        "Arzt": 2
+      }
+    },
+    {
+      "szenario": "Ein Arzt weniger (A2 entfaellt)",
+      "hinweis": "Personalabgang: A2. Alle vorbereiteten Raeume bleiben erhalten. Ohne Rollenwechsel koennen Aufgaben einer vollstaendig fehlenden Rolle nicht bedient werden. Mittelwerte nur fuer tatsaechlich bediente Faelle interpretieren.",
+      "varianten": [
+        {
+          "variante": "Ohne Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 1
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 60,
+          "arztAbgeschlossen": 60,
+          "abgebrochen": 12,
+          "wartezeitRezeption": 2.1862870352959485,
+          "wartezeitSchwester": 3.0693534379166634,
+          "wartezeitArzt": 90.45373413869444,
+          "gesamtprozesszeit": 106.4553610217816,
+          "maximaleWartezeitRezeption": 11.88580578666668,
+          "maximaleWartezeitSchwester": 20.16892450499998,
+          "maximaleWartezeitArzt": 211.2551038483333,
+          "maximaleGesamtprozesszeit": 248.83964516,
+          "messungen": {
+            "wartezeitRezeption": 107,
+            "wartezeitSchwester": 32,
+            "wartezeitArzt": 60,
+            "gesamtprozesszeit": 58
+          },
+          "behandlungsauslastungProzent": 56.24159726307871,
+          "personenauslastungProzent": {
+            "R1": 41.74023132361113,
+            "S1": 35.09756946354165,
+            "A1": 91.88699100208329
+          },
+          "wegeauslastungProzent": 0.11670523679548514,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.3501157103864554,
+            "S1": 0,
+            "A1": 0
+          }
+        },
+        {
+          "variante": "Mit Rollenwechsel",
+          "personal": {
+            "Rezeption": 1,
+            "Schwester": 1,
+            "Arzt": 1
+          },
+          "personen": 3,
+          "ankuenfteGleich": true,
+          "patienten": 71,
+          "arztBegonnen": 60,
+          "arztAbgeschlossen": 60,
+          "abgebrochen": 12,
+          "wartezeitRezeption": 1.0248423701269835,
+          "wartezeitSchwester": 4.8386413576562495,
+          "wartezeitArzt": 93.41153390477776,
+          "gesamtprozesszeit": 105.83597244941522,
+          "maximaleWartezeitRezeption": 11.88580578666668,
+          "maximaleWartezeitSchwester": 25.965172135000017,
+          "maximaleWartezeitArzt": 216.48437203499998,
+          "maximaleGesamtprozesszeit": 256.92703600333334,
+          "messungen": {
+            "wartezeitRezeption": 105,
+            "wartezeitSchwester": 32,
+            "wartezeitArzt": 60,
+            "gesamtprozesszeit": 57
+          },
+          "behandlungsauslastungProzent": 55.82069368206019,
+          "personenauslastungProzent": {
+            "R1": 38.249745556944504,
+            "S1": 36.99638280729167,
+            "A1": 92.21595268194446
+          },
+          "wegeauslastungProzent": 0.6477586562631639,
+          "wegeauslastungProPersonProzent": {
+            "R1": 0.7027601242977914,
+            "S1": 1.1512528250156697,
+            "A1": 0.08926301947603059
+          }
+        }
+      ],
+      "raeume": {
+        "Rezeption": 1,
+        "Schwester": 1,
+        "Arzt": 2
+      }
+    }
+  ],
+  "ausgeschlossen": [
+    "Eine weitere Schwester: zuerst einen freien geeigneten Raum im Baumodus vorbereiten.",
+    "Ein weiterer Arzt: zuerst einen freien geeigneten Raum im Baumodus vorbereiten."
+  ]
+}

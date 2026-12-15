@@ -8,5 +8,6 @@
   <ItemGroup>
     <ProjectReference Include="../../simSharpSimulation/PraxisSimulation.Core/PraxisSimulation.Core.csproj" />
     <Compile Include="../../Praxis.Visualisierung/Anbindung/OriginalSimulation.cs" Link="OriginalSimulation.cs" />
+    <Compile Include="../../Praxis.Visualisierung/Anbindung/PersonalSzenarienVergleich.cs" Link="PersonalSzenarienVergleich.cs" />
   </ItemGroup>
 </Project>

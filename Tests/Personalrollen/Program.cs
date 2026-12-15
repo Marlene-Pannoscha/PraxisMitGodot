@@ -99,9 +99,9 @@ using (var besetzt = pool.Anfordern("Rezeption"))
     using var gleich = pool.Anfordern("Rezeption", 1);
     besetzt.Dispose();
     Pruefe(zuerst.Person is not null && gleich.Person is null && spaeter.Person is null && abbruch.Person is null,
-        "Abbruch und Prioritaeten bleiben nach der Umordnung korrekt");
+        "Abbruch und Rollenrang bleiben nach der Umordnung korrekt");
     zuerst.Dispose();
-    Pruefe(gleich.Person is not null && spaeter.Person is null, "Gleiche Prioritaet verwendet FIFO");
+    Pruefe(spaeter.Person is not null && gleich.Person is null, "Innerhalb einer Rolle gilt FIFO trotz verschiedener Prioritaetswerte");
 }
 
 // Testdateien bleiben in einem eigenen temporaeren Verzeichnis.

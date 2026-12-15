@@ -19,8 +19,8 @@ internal static class PersonalPrioritaetTests
         using var besetzt = pool.Anfordern("Rezeption");
         using var r = pool.Anfordern("Rezeption", -100);
         using var s = pool.Anfordern("Schwester", -50);
-        using var aSpaeter = pool.Anfordern("Arzt", 5);
-        using var aZuerst = pool.Anfordern("Arzt", 1);
+        using var aZuerst = pool.Anfordern("Arzt", 5);
+        using var aSpaeter = pool.Anfordern("Arzt", 1);
         using var aGleich = pool.Anfordern("Arzt", 1);
         Sicher(besetzt.Person?.Id == arzt.Id && aZuerst.Person is null,
             "Neue Arztaufgabe unterbricht weder laufende Aufgabe noch Reservierung");
@@ -30,10 +30,10 @@ internal static class PersonalPrioritaetTests
         Sicher(new[] { "Arzt", "Schwester", "Rezeption" }.All(rolle => pool.FreiePersonalIds(rolle).Count == 0),
             "Reservierter Arzt fehlt gleichzeitig in allen drei Idle-Warteschlangen");
         aZuerst.Dispose();
-        Sicher(aGleich.Person is not null && aSpaeter.Person is null, "Innerhalb gleicher Rolle und Priorität gilt FIFO");
-        aGleich.Dispose();
-        Sicher(aSpaeter.Person is not null && s.Person is null, "Alle ausführbaren Arztaufgaben kommen vor Schwesteraufgaben");
+        Sicher(aSpaeter.Person is not null && aGleich.Person is null, "Innerhalb einer Rolle gilt FIFO unabhängig von der Patientenpriorität");
         aSpaeter.Dispose();
+        Sicher(aGleich.Person is not null && s.Person is null, "Alle ausführbaren Arztaufgaben kommen vor Schwesteraufgaben");
+        aGleich.Dispose();
         Sicher(s.Person is not null && r.Person is null, "Nach Arzt folgt Schwester vor Rezeption");
         s.Dispose();
         Sicher(r.Person is not null, "Wartende Rezeption wird bei Freigabe ohne neuen Patienten zugewiesen");
