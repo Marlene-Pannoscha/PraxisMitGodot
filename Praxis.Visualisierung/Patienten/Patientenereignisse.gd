@@ -34,8 +34,8 @@ func mit_layoutziel(ereignis: Dictionary, layout_daten: Dictionary) -> Dictionar
 		personal_nummer = int(ergebnis["schwesterId"])
 	if rolle.is_empty():
 		return ergebnis
-	var arbeitsplatz: Dictionary = timeline.arbeitsplatz_fuer_personal(rolle, personal_nummer)
-	if not arbeitsplatz.is_empty():
-		ergebnis["arbeitsplatzId"] = String(arbeitsplatz["id"])
-		ergebnis["raumId"] = String(arbeitsplatz["raum_id"])
+	var arbeitsplatz := timeline.personalarbeitsplatz(rolle, personal_nummer)
+	if arbeitsplatz != null:
+		ergebnis["arbeitsplatzId"] = arbeitsplatz.id
+		ergebnis["raumId"] = arbeitsplatz.raum_id
 	return ergebnis

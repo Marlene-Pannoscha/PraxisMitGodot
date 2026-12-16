@@ -5,10 +5,8 @@ using System.Reflection;
 
 internal static class DynamischesPersonalTests
 {
-    private static void Sicher(bool bedingung, string text)
-    {
-        if (!bedingung) throw new InvalidOperationException(text);
-    }
+    private static void Sicher(bool bedingung, string text) =>
+        PersonalrollenAssertions.Assert(bedingung, text);
 
     public static void Pruefe()
     {
@@ -196,5 +194,10 @@ internal static class DynamischesPersonalTests
         Sicher(tage.Count == 2 && !ReferenceEquals(tage[0], tage[1]) &&
             tage[1].ZustaendeLesen(0).All(p => p.Zustand == PersonalStatus.Frei),
             "Jeder Simulationstag erzeugt einen neuen freien Personalpool");
+        PersonalpoolTests.Pruefe();
+        BehandlungsprozessTests.Pruefe();
+        FeierabendTests.Pruefe(PersonalrollenTestdaten.Standardplan());
+        TageslaufTests.Pruefe();
+        Console.WriteLine("DYNAMISCHES PERSONAL: BESTANDEN (Personalpool, Behandlung, Feierabend und Tageslauf)");
     }
 }

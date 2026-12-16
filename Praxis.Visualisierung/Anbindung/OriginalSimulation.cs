@@ -102,7 +102,9 @@ public static class OriginalSimulation
             // Den wirklich vom Tagesprozess erzeugten Pool weiterreichen.
             // Godot darf dessen Momentaufnahmen lesen, erzeugt aber keinen zweiten Personalpool.
             var pool = prozess.GetType().GetProperty("Personalpool")?.GetValue(prozess) as PersonalRollenPool;
-            lauf = new OriginalLauf(env, dauer, daten, pool);
+            var diagnose = prozess.GetType().GetProperty("Diagnose")?.GetValue(prozess) as DiagnoseBeobachter
+                ?? throw new InvalidOperationException("Diagnosebeobachter fehlt.");
+            lauf = new OriginalLauf(env, dauer, daten, pool, diagnose);
             return Task.CompletedTask;
         };
         var methode = prozess.GetType().GetMethod("FuehreAusAsync", BindingFlags.NonPublic | BindingFlags.Instance)
@@ -127,8 +129,9 @@ public static class OriginalSimulation
     }
 }
 
-public sealed class OriginalLauf(Simulation umgebung, TimeSpan dauer, SimulationsDaten daten, PersonalRollenPool? personalpool = null)
+public sealed class OriginalLauf(Simulation umgebung, TimeSpan dauer, SimulationsDaten daten, PersonalRollenPool? personalpool, DiagnoseBeobachter diagnose)
 {
+    public DiagnoseBeobachter Diagnose { get; } = diagnose;
     public Simulation Umgebung { get; } = umgebung;
     public TimeSpan MaximaleDauer { get; } = dauer;
     public SimulationsDaten Daten { get; } = daten;

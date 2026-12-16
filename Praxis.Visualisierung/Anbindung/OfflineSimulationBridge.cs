@@ -30,6 +30,55 @@ public partial class OfflineSimulationBridge : Node
     // ROLLENWECHSEL - Die vollstaendige Besetzung und Layoutwege fuer den Offline-Lauf.
     // Reset verwendet denselben unveraenderlichen Plan und erzeugt neue Laufzeitzustaende.
     private PersonalEinsatzplan? personalEinsatzplan;
+    private bool assertionsAktiv = DiagnoseBeobachter.AssertionsStandard;
+    private bool arbeitsplaetzePruefen = true, qualifikationenPruefen = true, warteschlangenPruefen = true;
+    private bool beiVerletzungPausieren = true, protokollieren;
+
+    public GDictionary DiagnoseLesen()
+    {
+        var tag = modell?.Diagnose;
+        return new()
+        {
+            ["aktiv"] = assertionsAktiv, ["plaetze"] = arbeitsplaetzePruefen,
+            ["rollen"] = qualifikationenPruefen, ["listen"] = warteschlangenPruefen,
+            ["pause"] = beiVerletzungPausieren, ["log"] = protokollieren,
+            ["schritte"] = tag?.GepruefteSchritte ?? 0, ["fehler"] = tag?.Verletzungen ?? 0,
+            ["meldung"] = tag?.LetzteVerletzung ?? ""
+        };
+    }
+
+    public void DiagnoseSetzen(bool plaetze, bool rollen, bool listen, bool pause, bool log)
+    {
+        arbeitsplaetzePruefen = plaetze;
+        qualifikationenPruefen = rollen;
+        warteschlangenPruefen = listen;
+        beiVerletzungPausieren = pause;
+        protokollieren = log;
+        if (modell?.Diagnose is { } tag) DiagnoseAnwenden(tag);
+    }
+
+    private void DiagnoseAnwenden(DiagnoseBeobachter tag)
+    {
+        tag.AssertionsAktiv = assertionsAktiv;
+        tag.PruefungenSetzen(arbeitsplaetzePruefen, qualifikationenPruefen, warteschlangenPruefen);
+        tag.BeiVerletzungStoppen = beiVerletzungPausieren;
+        tag.Protokoll = protokollieren ? text => GD.Print("[Diagnose] ", text) : null;
+    }
+
+    public bool AssertionsAktivLesen() => assertionsAktiv;
+
+    public void AssertionsSetzen(bool aktiv)
+    {
+        assertionsAktiv = aktiv;
+        if (modell?.Diagnose is { } tag) tag.AssertionsAktiv = aktiv;
+    }
+
+    private OriginalLauf LaufVorbereiten(Action<SimulationLiveEvent> empfangen)
+    {
+        var tag = OriginalSimulation.Vorbereiten(empfangen, personalEinsatzplan);
+        DiagnoseAnwenden(tag.Diagnose);
+        return tag;
+    }
 
     public void LayoutKonfigurationSetzen(int aerzte, int schwestern, int rezeptionen,
         double arztFlaeche, double schwesterFlaeche, double wartezimmerFlaeche)
@@ -75,7 +124,7 @@ public partial class OfflineSimulationBridge : Node
             DarstellungsplanVorbereiten();
             return;
         }
-        ModellUebernehmen(OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan));
+        ModellUebernehmen(LaufVorbereiten(EreignisEmpfangen));
     }
 
     // Vorschau und echter Lauf werden mit gleichen Daten und gleichem Seed vorbereitet.
@@ -84,9 +133,9 @@ public partial class OfflineSimulationBridge : Node
     {
         // Erst beide Laeufe erfolgreich vorbereiten, dann den bisherigen Lauf ersetzen.
         var vorschauEreignisse = new List<SimulationLiveEvent>();
-        var vorschau = OriginalSimulation.Vorbereiten(vorschauEreignisse.Add, personalEinsatzplan);
+        var vorschau = LaufVorbereiten(vorschauEreignisse.Add);
         vorschau.Umgebung.Run(vorschau.MaximaleDauer);
-        var neuesModell = OriginalSimulation.Vorbereiten(EreignisEmpfangen, personalEinsatzplan);
+        var neuesModell = LaufVorbereiten(EreignisEmpfangen);
         plan = vorschauEreignisse.ToArray();
         ModellUebernehmen(neuesModell);
     }
@@ -348,7 +397,7 @@ public partial class OfflineSimulationBridge : Node
         OriginalLauf schnelllauf;
         try
         {
-            schnelllauf = OriginalSimulation.Vorbereiten(ev =>
+            schnelllauf = LaufVorbereiten(ev =>
             {
                 auswertung.Erfassen(new(ev.Zeit, ev.EventTyp, ev.PatientId));
                 berichtsdaten.Add(new GDictionary
@@ -357,7 +406,7 @@ public partial class OfflineSimulationBridge : Node
                     ["eventTyp"] = ev.EventTyp,
                     ["patientId"] = ev.PatientId
                 });
-            }, personalEinsatzplan);
+            });
             schnelllauf.Umgebung.Run(schnelllauf.MaximaleDauer);
         }
         catch (Exception ex)
@@ -386,10 +435,15 @@ public partial class OfflineSimulationBridge : Node
         if (!uhr.Laeuft || modell is null) return;
         try
         {
-            // Erst die zentrale Uhr fortschalten, dann SimSharp exakt bis zu diesem Zeitpunkt
-            // abarbeiten. BisMinute verarbeitet dabei jedes fällige Ereignis in Reihenfolge.
+            // Ein Frame kann mehrere Schritte enthalten. Bei einer Verletzung bleibt
+            // die Anzeige am auslösenden Schritt statt am Ende des Frames stehen.
             double ziel = uhr.Fortschalten(delta, dauer);
-            modell.BisMinute(ziel);
+            try { modell.BisMinute(ziel); }
+            catch
+            {
+                uhr.PausierenBei((modell.Umgebung.Now - modell.Umgebung.StartDate).TotalMinutes);
+                throw;
+            }
             if (uhr.Minute >= dauer)
             {
                 if (ereignisse.Count != plan.Length)
@@ -440,10 +494,15 @@ internal sealed class OfflineSimulationsuhr(double minutenProSekunde)
     public void Starten() => Laeuft = true;
     public void Pausieren() => Laeuft = false;
 
+    public void PausierenBei(double minute)
+    {
+        Minute = minute;
+        Pausieren();
+    }
+
     public void Abschliessen(double endeMinute)
     {
-        Minute = endeMinute;
-        Pausieren();
+        PausierenBei(endeMinute);
     }
 
     public void Zuruecksetzen()

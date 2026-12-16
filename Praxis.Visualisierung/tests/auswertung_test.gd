@@ -185,9 +185,11 @@ func _pruefe_oeffnungsdauer(szene, schnelllauf: Button) -> void:
 	var vorher: Dictionary = szene.simulation.ZustandLesen()
 	var nachlauf := float(vorher["dauer"]) - float(vorher["oeffnungsdauer"])
 	var dialog: ConfirmationDialog = szene.oeffnungsdauer_dialog
+	var aktiv: bool = szene.simulation.AssertionsAktivLesen()
 	szene.play_button.pressed.emit()
 	_pruefe(dialog.visible and not szene.laeuft, "Neuer Start fragt zuerst nach der Öffnungsdauer")
 	dialog.get_cancel_button().pressed.emit()
+	_pruefe(szene.simulation.AssertionsAktivLesen() == aktiv, "Abbrechen erhält die Assertions")
 	_pruefe(not dialog.visible and szene.simulation.ZustandLesen() == vorher, "Abbrechen lässt den Lauf unverändert")
 	_pruefe(not String(szene.simulation.NeuenLaufStarten(0.0, false)).is_empty(), "Ungültige Öffnungsdauer wird abgewiesen")
 
@@ -196,7 +198,18 @@ func _pruefe_oeffnungsdauer(szene, schnelllauf: Button) -> void:
 	dialog.confirmed.emit()
 	_pruefe(dialog.visible and szene.simulation.ZustandLesen() == vorher, "Ungültiger Text hält die Abfrage offen")
 	szene.oeffnungsdauer_dialog.stunden_feld.text = "3,5"
+	szene.simulation.AssertionsSetzen(false)
 	dialog.confirmed.emit()
+	_pruefe(not szene.simulation.AssertionsAktivLesen(), "Assertions im animierten Lauf ausgeschaltet")
+	var taste := InputEventKey.new()
+	taste.keycode = KEY_F8
+	taste.pressed = true
+	szene.get_viewport().push_input(taste)
+	_pruefe(szene.simulation.AssertionsAktivLesen() and szene.laeuft, "F8 aktiviert Prüfungen im Lauf")
+	var menue: PopupMenu = szene.diagnose.get_popup()
+	menue.index_pressed.emit(2)
+	_pruefe(not szene.simulation.DiagnoseLesen().rollen, "Qualifikationen separat abschaltbar")
+	menue.index_pressed.emit(2)
 	var zustand: Dictionary = szene.simulation.ZustandLesen()
 	_pruefe(szene.laeuft and is_equal_approx(float(zustand["oeffnungsdauer"]), 210.0), "3,5 Stunden gelten im animierten Lauf")
 	_pruefe(is_equal_approx(float(zustand["dauer"]), 210.0 + nachlauf), "Die gewählte Öffnungsdauer erhält den Nachlauf")
@@ -204,11 +217,13 @@ func _pruefe_oeffnungsdauer(szene, schnelllauf: Button) -> void:
 	szene.play_button.pressed.emit()
 	_pruefe(not dialog.visible and szene.laeuft, "Fortsetzen benötigt keine erneute Eingabe")
 	szene.simulation.Fortschalten(27.5)
+	_pruefe(szene.simulation.DiagnoseLesen().schritte > 0, "Diagnose zählt geprüfte Schritte")
 	_pruefe("Nachlauf" in szene.status_label.text, "Godot meldet nach 3,5 Stunden die Schließung")
 
 	schnelllauf.pressed.emit()
 	szene.oeffnungsdauer_dialog.stunden_feld.text = "2.5"
 	dialog.confirmed.emit()
+	_pruefe(szene.simulation.AssertionsAktivLesen(), "Assertions im Schnelllauf eingeschaltet")
 	zustand = szene.simulation.ZustandLesen()
 	var ereignisse: Array = szene.simulation.AuswertungsereignisseLesen()
 	var eintritte := ereignisse.filter(func(ev: Dictionary) -> bool: return ev["eventTyp"] == "betritt_klinik")

@@ -1,0 +1,251 @@
+diff --git b/simSharpSimulation/Prozess/PatientenProzess/DiagnoseBeobachter.cs b/simSharpSimulation/Prozess/PatientenProzess/DiagnoseBeobachter.cs
+new file mode 100644
+index 0000000..6ef64f3
+--- /dev/null
++++ b/simSharpSimulation/Prozess/PatientenProzess/DiagnoseBeobachter.cs
+@@ -0,0 +1,80 @@
++namespace simSharpSimulation;
++
++/// <summary>Prüft die ausgewählten Personalinvarianten eines Simulationstags.</summary>
++public sealed class DiagnoseBeobachter
++{
++#if DEBUG
++    public const bool AssertionsStandard = true;
++#else
++    public const bool AssertionsStandard = false;
++#endif
++
++    private readonly TagesSimulation simulation;
++    private readonly PersonalRollenPool? pool;
++    private readonly List<Action> pruefungen = new();
++    public long GepruefteSchritte { get; private set; }
++    public long Verletzungen { get; private set; }
++    public string LetzteVerletzung { get; private set; } = "";
++    public bool BeiVerletzungStoppen { get; set; } = true;
++    public Action<string>? Protokoll { get; set; }
++    public bool Arbeitsplaetze { get; private set; } = true;
++    public bool Qualifikationen { get; private set; } = true;
++    public bool Warteschlangen { get; private set; } = true;
++    private bool assertionsAktiv;
++
++    public bool AssertionsAktiv
++    {
++        get => assertionsAktiv;
++        set
++        {
++            if (value == assertionsAktiv) return;
++            assertionsAktiv = value;
++            BeobachterAktualisieren();
++        }
++    }
++
++    internal DiagnoseBeobachter(TagesSimulation simulation, PersonalRollenPool? personalpool)
++    {
++        this.simulation = simulation;
++        pool = personalpool;
++        AssertionsAktiv = AssertionsStandard;
++    }
++
++    public void PruefungenSetzen(bool arbeitsplaetze, bool qualifikationen, bool warteschlangen)
++    {
++        Arbeitsplaetze = arbeitsplaetze;
++        Qualifikationen = qualifikationen;
++        Warteschlangen = warteschlangen;
++        BeobachterAktualisieren();
++    }
++
++    private void BeobachterAktualisieren()
++    {
++        simulation.SchrittAbgeschlossen -= PersonalPruefen;
++        pruefungen.Clear();
++        if (!AssertionsAktiv || pool is null) return;
++        if (Arbeitsplaetze) pruefungen.Add(pool.PruefeArbeitsplaetze);
++        if (Qualifikationen) pruefungen.Add(pool.PruefeQualifikationen);
++        if (Warteschlangen) pruefungen.Add(pool.PruefeWarteschlangen);
++        if (pruefungen.Count > 0) simulation.SchrittAbgeschlossen += PersonalPruefen;
++    }
++
++    private void PersonalPruefen(TagesSimulation _)
++    {
++        GepruefteSchritte++;
++        long vorher = Verletzungen;
++        foreach (var pruefen in pruefungen)
++        {
++            try { pruefen(); }
++            catch (InvalidOperationException ex)
++            {
++                Verletzungen++;
++                LetzteVerletzung = ex.Message;
++                Protokoll?.Invoke(ex.Message);
++                if (BeiVerletzungStoppen) throw;
++            }
++        }
++        if (vorher == Verletzungen)
++            Protokoll?.Invoke($"Schritt {GepruefteSchritte} um {simulation.Now:HH:mm:ss.fff} geprüft");
++    }
++}
+diff --git a/simSharpSimulation/Prozess/PatientenProzess/PatientenProzess.cs b/simSharpSimulation/Prozess/PatientenProzess/PatientenProzess.cs
+index 8cede42..f9c2cfb 100644
+--- a/simSharpSimulation/Prozess/PatientenProzess/PatientenProzess.cs
++++ b/simSharpSimulation/Prozess/PatientenProzess/PatientenProzess.cs
+@@ -13,6 +13,7 @@ namespace simSharpSimulation
+         // ROLLENWECHSEL - Eingabeplan bleibt konstant; Personalpool entsteht fuer jeden Tag neu.
+         // null bedeutet bisherigen Ablauf. Ein Plan schaltet den gemeinsamen Personalbetrieb ein.
+         private readonly PersonalEinsatzplan? personalEinsatzplan;
++        public DiagnoseBeobachter? Diagnose { get; private set; }
+         public PersonalRollenPool? Personalpool { get; private set; }
+         private readonly SimulationsDaten daten;
+ 
+@@ -47,7 +48,8 @@ namespace simSharpSimulation
+ 
+             for (int tag = 0; tag < arbeitstage; tag++)
+             {
+-                var env = new Simulation(ErsterSimulationstag.AddDays(tag));
++                var start = ErsterSimulationstag.AddDays(tag);
++                var env = new TagesSimulation(start);
+                 var raeume = KonfigurationJsonExport.Finanzen.Fixkosten;
+                 var ressourcen = new Tagesressourcen(env,
+                     ArztKonfiguration.ANZAHL_AERZTE,
+@@ -57,6 +59,7 @@ namespace simSharpSimulation
+                     raeume.AnzahlBehandlungsraeumeSchwester);
+                 Personalpool = personalEinsatzplan is null ? null : new PersonalRollenPool(
+                     env, personalEinsatzplan, unchecked(personalSeed * 397 + tag), SimulationKonfiguration.SIMULATIONSDAUER);
++                Diagnose = new DiagnoseBeobachter(env, Personalpool);
+                 var ablauf = new PatientenTagesablauf(rnd, daten, ressourcen, Personalpool);
+                 env.Process(ablauf.Aufnahme.PlaneAufnahmeprognose(env));
+                 int erstePatientId = (tag * PatientenIdAbstandProTag) + 1;
+diff --git b/simSharpSimulation/Prozess/PatientenProzess/TagesSimulation.cs b/simSharpSimulation/Prozess/PatientenProzess/TagesSimulation.cs
+new file mode 100644
+index 0000000..5a3501d
+--- /dev/null
++++ b/simSharpSimulation/Prozess/PatientenProzess/TagesSimulation.cs
+@@ -0,0 +1,25 @@
++using SimSharp;
++
++namespace simSharpSimulation;
++
++/// <summary>Benachrichtigt Beobachter nach jedem verarbeiteten SimSharp-Schritt, auch bei Run.</summary>
++public sealed class TagesSimulation(DateTime start) : Simulation(start)
++{
++    public event Action<TagesSimulation>? SchrittAbgeschlossen;
++
++    public override void Step()
++    {
++        base.Step();
++        // Auch beim Abbruch müssen die übrigen Beobachter den fertigen Schritt erhalten.
++        List<Exception>? fehler = null;
++        foreach (var beobachten in Delegate.EnumerateInvocationList(SchrittAbgeschlossen))
++        {
++            try { beobachten(this); }
++            catch (Exception ex) { (fehler ??= new()).Add(ex); }
++        }
++        if (fehler is null) return;
++        if (fehler.Count == 1)
++            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Throw(fehler[0]);
++        throw new AggregateException(fehler);
++    }
++}
+diff --git a/simSharpSimulation/Prozess/Personal/PersonalRollenPool.cs b/simSharpSimulation/Prozess/Personal/PersonalRollenPool.cs
+index 5e8b86d..056c061 100644
+--- a/simSharpSimulation/Prozess/Personal/PersonalRollenPool.cs
++++ b/simSharpSimulation/Prozess/Personal/PersonalRollenPool.cs
+@@ -122,11 +122,15 @@ public sealed class PersonalRollenPool
+             // Den Arbeitsplatz mit eigenem, reproduzierbar gesetztem Zufallsgenerator waehlen.
+             // Die Auswahl verbraucht dadurch keine Zufallszahlen fuer Patienten oder Behandlungsdauern.
+             var platz = plaetze[zufall.Next(plaetze.Length)];
++            if (person.Zustand != PersonalStatus.Frei)
++                throw new InvalidOperationException($"Minute {Jetzt}: {person.Id} ist bereits gebunden.");
++            SimulationsInvarianten.PruefeQualifikation(person, anforderung.Rolle, Jetzt);
++            if (!belegtePlaetze.Add(platz.Id))
++                throw new InvalidOperationException($"Minute {Jetzt}: Arbeitsplatz {platz.Id} ist bereits reserviert.");
+             // Sofort aus ALLEN Idle-Listen entfernen, bevor die Zuweisung gemeldet wird.
+             // SimSharp verarbeitet diesen Block ohne yield; keine zweite Aufgabe kann die Person dazwischen buchen.
+             foreach (string rolle in person.Definition.Qualifikationen) freie[rolle].Remove(person);
+             wartend.Remove(anforderung);
+-            belegtePlaetze.Add(platz.Id);
+             anforderung.Mitarbeiter = person;
+             anforderung.Arbeitsplatz = platz;
+             person.AktuelleRolle = anforderung.Rolle;
+@@ -173,7 +177,8 @@ public sealed class PersonalRollenPool
+         // Abbruch waehrend eines Weges gibt weder die Person noch ihren Zielplatz vorzeitig frei.
+         if (person.Zustand == PersonalStatus.Unterwegs) return;
+         anforderung.RueckgabeErfolgt = true;
+-        belegtePlaetze.Remove(anforderung.Arbeitsplatz!.Id);
++        if (!belegtePlaetze.Remove(anforderung.Arbeitsplatz!.Id))
++            throw new InvalidOperationException($"Minute {Jetzt}: Reservierung fuer {anforderung.Arbeitsplatz.Id} fehlt.");
+         person.Zustand = PersonalStatus.Frei;
+         person.PatientId = null;
+         person.Aufgabe = null;
+@@ -184,4 +189,23 @@ public sealed class PersonalRollenPool
+         Einreihen(person);
+         Zuweisen();
+     }
++
++    public void PruefeInvarianten()
++    {
++        PruefeArbeitsplaetze();
++        PruefeQualifikationen();
++        PruefeWarteschlangen();
++    }
++
++    internal void PruefeArbeitsplaetze() =>
++        SimulationsInvarianten.PruefeArbeitsplaetze(personen.Values, belegtePlaetze, Jetzt);
++
++    internal void PruefeQualifikationen()
++    {
++        foreach (var person in personen.Values)
++            SimulationsInvarianten.PruefeQualifikation(person, person.AktuelleRolle, Jetzt);
++    }
++
++    internal void PruefeWarteschlangen() =>
++        SimulationsInvarianten.PruefeWarteschlangen(personen.Values, freie, Jetzt);
+ }
+diff --git b/simSharpSimulation/Prozess/Personal/SimulationsInvarianten.cs b/simSharpSimulation/Prozess/Personal/SimulationsInvarianten.cs
+new file mode 100644
+index 0000000..767a543
+--- /dev/null
++++ b/simSharpSimulation/Prozess/Personal/SimulationsInvarianten.cs
+@@ -0,0 +1,43 @@
++namespace simSharpSimulation;
++
++internal static class SimulationsInvarianten
++{
++    internal static void PruefeQualifikation(PersonalLaufzeit person, string rolle, double minute)
++    {
++        if (!person.Definition.Qualifikationen.Contains(rolle))
++            throw new InvalidOperationException($"Minute {minute}: {person.Id} fehlt die Qualifikation {rolle}.");
++    }
++
++    internal static void PruefeArbeitsplaetze(IEnumerable<PersonalLaufzeit> personen,
++        HashSet<string> belegtePlaetze, double minute)
++    {
++        var reserviert = new HashSet<string>(StringComparer.Ordinal);
++        foreach (var person in personen)
++        {
++            if (person.Zustand != PersonalStatus.Frei)
++            {
++                var platz = person.Ziel ?? person.Standort;
++                if (!reserviert.Add(platz.Id))
++                    throw new InvalidOperationException($"Minute {minute}: Arbeitsplatz {platz.Id} doppelt reserviert.");
++            }
++
++        }
++        if (!reserviert.SetEquals(belegtePlaetze))
++            throw new InvalidOperationException($"Minute {minute}: Arbeitsplatzbelegung weicht von den Personalaufgaben ab.");
++    }
++
++    internal static void PruefeWarteschlangen(IEnumerable<PersonalLaufzeit> personen,
++        IReadOnlyDictionary<string, LinkedList<PersonalLaufzeit>> freie, double minute)
++    {
++        foreach (var person in personen)
++        {
++            bool frei = person.Zustand == PersonalStatus.Frei;
++            foreach (var (rolle, liste) in freie)
++            {
++                bool erwartet = frei && person.Definition.Qualifikationen.Contains(rolle);
++                if (liste.Count(p => p == person) != (erwartet ? 1 : 0))
++                    throw new InvalidOperationException($"Minute {minute}: Idle Queue {rolle} fuer {person.Id} inkonsistent.");
++            }
++        }
++    }
++}
