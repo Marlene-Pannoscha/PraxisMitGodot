@@ -240,11 +240,19 @@ festgehalten werden. Eine eigene PNG-Exportfunktion ist nicht vorgesehen.
 Bereits gespeicherte Bilder bleiben erhalten.
 
 Die Darstellung ist in zwei Control-Klassen getrennt: RollenvergleichDiagramm
-zeichnet die Zeitdifferenzen, PersonalAuslastungsDiagramm die gestapelten
+zeichnet die Differenzen reiner Wartezeiten, PersonalAuslastungsDiagramm die gestapelten
 Personenanteile. Beide halten ihre Anzeigedaten in Klassenattributen und zeichnen
 direkt mit Godot. Eine separate Zeichenhilfe ist nicht erforderlich.
 VergleichWorker bleibt der SceneTree-Einstiegspunkt des eigenen Berechnungsprozesses,
 damit statische Simulationseinstellungen des Hauptfensters unveraendert bleiben.
+
+Im Rollenvergleich enthalten die Wartezeiten keine Patientenwege und keine Bedien-
+oder Behandlungszeiten. Gemessen wird ab Eintritt in den jeweiligen Wartebereich
+bis zum Bedienbeginn abzueglich der Patientenbewegung zur Station. Warten auf noch
+anreisendes Personal bleibt enthalten. Stationsmittelwerte beruecksichtigen nur
+bediente Besuche, einschliesslich eines zweiten Rezeptionsbesuchs. Das Diagramm
+zeigt die drei Stationen Rezeption, Schwester und Arzt. Die bisherige Aufenthaltsdauer
+wird in diesem Diagramm nicht mehr angezeigt.
 
 Die zentrale Personalvorlagen-Matrix lautet:
 

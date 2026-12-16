@@ -1,8 +1,41 @@
 using System.Text.Json.Nodes;
 using Praxis.Visualisierung.Anbindung;
+using simSharpSimulation;
 
 internal static class SzenarienOptionTests
 {
+    public static void PruefeWartezeiten()
+    {
+        static SimulationLiveEvent E(double zeit, string typ, int id = 1, double weg = 0) =>
+            new(zeit, typ, id, "", "", null, null, weg);
+        static void Sicher(bool ok, string text)
+        {
+            if (!ok) throw new InvalidOperationException(text);
+        }
+        var rezeption = PersonalSzenarienVergleich.ReineWartezeiten([
+            E(0, "betritt_rezeption_warteschlange"), E(3, "geht_zum_rezeptionsplatz", weg: 2),
+            E(8, "startet_rezeption"), E(80, "beendet_rezeption"),
+            E(100, "betritt_rezeption_warteschlange"), E(100, "geht_zum_rezeptionsplatz", weg: 1), E(101, "startet_rezeption")
+        ], "Rezeption");
+        Sicher(rezeption.Count == 2 && rezeption[0].Minuten == 6 && rezeption[1].Minuten == 0,
+            "Patientenweg und Bedienung zaehlen nicht; Warten auf Personal und zweiter Besuch zaehlen korrekt");
+        var arzt = PersonalSzenarienVergleich.ReineWartezeiten([
+            E(2, "betritt_wartezimmer_fuer_arzt"), E(3, "betritt_wartezimmer_fuer_arzt", 2),
+            E(5, "verlaesst_wartezimmer_fuer_arzt"), E(5, "geht_zum_arzt", weg: 2), E(7, "startet_arzt_behandlung"),
+            E(9, "geht_zum_ausgang", 2), E(10, "startet_arzt_behandlung", 3)
+        ], "Arzt");
+        Sicher(arzt.Count == 2 && arzt[0].Minuten == 3 && arzt[1].Minuten == 0,
+            "Arztwartezeit schliesst den Weg aus; Abbruch wird ausgelassen, Direktbedienung hat null Wartezeit");
+        var schwester = PersonalSzenarienVergleich.ReineWartezeiten([
+            E(1, "geht_zur_schwester", weg: 2), E(1, "betritt_wartezimmer_schwester", 2),
+            E(3, "startet_schwester_prozess"), E(3, "betritt_schwester_warteschlange", 2),
+            E(8, "geht_zur_schwester", 2, 1), E(10, "startet_schwester_prozess", 2), E(500, "beendet_schwester_prozess", 2)
+        ], "Schwester");
+        Sicher(schwester.Count == 2 && schwester[0].Minuten == 0 && schwester[1].Minuten == 8,
+            "Schwesterdirektzugang und Wartezimmer plus Queue werden ohne doppelte Messung ausgewertet");
+        Console.WriteLine("REINE WARTEZEITEN: BESTANDEN (ohne Wege/Behandlung, Personalwarten, Direktzugang, Abbruch, zweite Rezeption)");
+    }
+
     public static void Pruefe(string json)
     {
         static void Sicher(bool ok, string text)

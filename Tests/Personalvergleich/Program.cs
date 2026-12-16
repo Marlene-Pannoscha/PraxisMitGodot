@@ -1,5 +1,10 @@
 ﻿using Praxis.Visualisierung.Anbindung;
 
+if (args.Length == 1 && args[0] == "--pruefe-wartezeiten")
+{
+    SzenarienOptionTests.PruefeWartezeiten();
+    return;
+}
 if (args.Length == 2 && args[0] == "--pruefe-optionen")
 {
     SzenarienOptionTests.Pruefe(File.ReadAllText(args[1]));

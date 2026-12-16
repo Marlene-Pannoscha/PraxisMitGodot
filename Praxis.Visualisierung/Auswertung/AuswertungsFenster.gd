@@ -117,7 +117,7 @@ func _vergleich_bauen(tabs: TabContainer) -> void:
 	var karteninhalt := VBoxContainer.new()
 	karte.add_child(karteninhalt)
 	var titel_label := Label.new()
-	titel_label.text = "Änderung der mittleren Zeiten durch Rollenwechsel"
+	titel_label.text = "Änderung der mittleren Wartezeiten durch Rollenwechsel"
 	titel_label.add_theme_font_size_override("font_size", 18)
 	karteninhalt.add_child(titel_label)
 	_vergleichsdiagramm = VERGLEICHSDIAGRAMM.new()
@@ -240,13 +240,17 @@ func _vergleich_anzeigen(index: int) -> void:
 	_vergleichsdiagramm.anzeigen(ohne, mit, str(_vergleichsdaten[index]["szenario"]))
 	_ohne_auslastungsdiagramm.anzeigen(ohne["personenauslastungProzent"], ohne["wegeauslastungProPersonProzent"], "Ohne Rollenwechsel")
 	_mit_auslastungsdiagramm.anzeigen(mit["personenauslastungProzent"], mit["wegeauslastungProPersonProzent"], "Mit Rollenwechsel")
-	_vergleichszahlen.text = "Gesamtprozess Ø: %s → %s min    |    Längster Gesamtprozess: %s → %s min\nAbgeschlossene Arztbehandlungen: %d → %d    |    Behandlungszeit Team: %.2f → %.2f %%    |    Bewegungszeit Team: %.2f → %.2f %%" % [
-		_wert_text(ohne["gesamtprozesszeit"]), _wert_text(mit["gesamtprozesszeit"]),
-		_wert_text(ohne["maximaleGesamtprozesszeit"]), _wert_text(mit["maximaleGesamtprozesszeit"]),
+	var wartezeilen := PackedStringArray()
+	for i in range(VERGLEICHSDIAGRAMM.SCHLUESSEL.size()):
+		var schluessel: String = VERGLEICHSDIAGRAMM.SCHLUESSEL[i]
+		wartezeilen.append("%s Ø: %s → %s min (n=%d → %d)" % [VERGLEICHSDIAGRAMM.BEZEICHNUNGEN[i],
+			_wert_text(ohne[schluessel]), _wert_text(mit[schluessel]),
+			int(ohne["messungen"][schluessel]), int(mit["messungen"][schluessel])])
+	_vergleichszahlen.text = "\n".join(wartezeilen) + "\nAbgeschlossene Arztbehandlungen: %d → %d    |    Behandlungszeit Team: %.2f → %.2f %%    |    Bewegungszeit Team: %.2f → %.2f %%" % [
 		int(ohne["arztAbgeschlossen"]), int(mit["arztAbgeschlossen"]),
 		float(ohne["behandlungsauslastungProzent"]), float(mit["behandlungsauslastungProzent"]),
 		float(ohne["wegeauslastungProzent"]), float(mit["wegeauslastungProzent"])]
-	_vergleichshinweis.text = "Reihenfolge: ohne → mit Rollenwechsel. Gleiche Patienteneintritte, ein Seed. Mittelwerte beziehen sich nur auf bediente bzw. abgeschlossene Fälle. Bei unterschiedlichen Abschlusszahlen sind sie nur eingeschränkt vergleichbar. Beide Auslastungsdiagramme zeigen 0 bis 100 % der Öffnungszeit. Die Balkenhöhe ist Behandlungszeit plus Bewegungszeit; die übrige Zeit umfasst unter anderem Leerlauf. Personaländerungen im aktuellen Lauf ändern diese vorberechneten Vergleiche nicht. Aus einem Arbeitstag folgt keine allgemeine Auslastungsgrenze."
+	_vergleichshinweis.text = "Reihenfolge: ohne → mit Rollenwechsel. Gleiche Patienteneintritte, ein Seed. Das Zeitdiagramm zeigt ausschließlich Warten ohne Patientenwege und ohne Bedien-/Behandlungszeiten. Stationsmittelwerte gelten pro bedientem Besuch, einschließlich eines zweiten Rezeptionsbesuchs. Abgebrochene Wartevorgänge ohne Bedienbeginn gehen nicht in diese Mittelwerte ein. Bei unterschiedlichen Fallzahlen sind Mittelwerte nur eingeschränkt vergleichbar. Beide Auslastungsdiagramme zeigen weiterhin Behandlung plus Personalbewegung bezogen auf die Öffnungszeit. Aus einem Arbeitstag folgt keine allgemeine Auslastungsgrenze."
 
 func _wert_text(wert) -> String:
 	return "— (keine Fälle)" if wert == null else "%.2f" % float(wert)

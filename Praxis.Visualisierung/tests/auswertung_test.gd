@@ -115,9 +115,12 @@ func _testen() -> void:
 			fenster.get("_vergleichsauswahl").select(i)
 			fenster.get("_vergleichsauswahl").item_selected.emit(i)
 			var varianten: Array = vergleiche[i]["varianten"]
-			var werte := "%s → %s" % [fenster._wert_text(varianten[0]["gesamtprozesszeit"]), fenster._wert_text(varianten[1]["gesamtprozesszeit"])]
+			var werte := "%s → %s" % [fenster._wert_text(varianten[0]["reineWartezeitRezeption"]), fenster._wert_text(varianten[1]["reineWartezeitRezeption"])]
 			_pruefe(werte in fenster.get("_vergleichszahlen").text,
-				"Szenario %d zeigt seine berechneten Prozesszeiten" % i)
+				"Szenario %d zeigt die reine Rezeptionswartezeit" % i)
+			_pruefe(fenster.get("_vergleichsdiagramm").SCHLUESSEL.size() == 3 and
+				"gesamtprozesszeit" not in fenster.get("_vergleichsdiagramm").SCHLUESSEL,
+				"Das Zeitdiagramm verwendet reine Wartezeiten statt Aufenthaltsdauer")
 			var ohne_diagramm: Control = fenster.get("_ohne_auslastungsdiagramm")
 			var mit_diagramm: Control = fenster.get("_mit_auslastungsdiagramm")
 			_pruefe(ohne_diagramm._titel == "Ohne Rollenwechsel" and mit_diagramm._titel == "Mit Rollenwechsel",
@@ -130,7 +133,7 @@ func _testen() -> void:
 			if int(varianten[0]["personal"]["Arzt"]) == 3:
 				_pruefe(false, "Ohne vorbereiteten dritten Raum darf kein Arztszenario erscheinen")
 			if int(varianten[0]["personal"]["Rezeption"]) == 0:
-				_pruefe(varianten[0]["gesamtprozesszeit"] == null and "keine Fälle" in fenster.get("_vergleichszahlen").text,
+				_pruefe(varianten[0]["reineWartezeitRezeption"] == null and "keine Fälle" in fenster.get("_vergleichszahlen").text,
 					"Fehlende Rolle ohne Rollenwechsel ergibt keine irrefuehrende Null-Wartezeit")
 		tabs[0].current_tab = 0
 		fenster.size = Vector2i(610, 470)

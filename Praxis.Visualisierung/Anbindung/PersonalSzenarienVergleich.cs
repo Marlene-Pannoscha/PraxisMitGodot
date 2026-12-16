@@ -234,12 +234,17 @@ public static class PersonalSzenarienVergleich
                 // zugeordnet sein. Kleine Gleitkommaabweichungen bis 1e-6 sind erlaubt.
                 if (rollenvergleich && Math.Abs(arbeit.Values.Sum() - behandlung) > 1e-6) throw new InvalidOperationException("Personenzeit weicht ab.");
                 var d = lauf.Daten;
+                var wartenRezeption = ReineWartezeiten(events, "Rezeption");
+                var wartenSchwester = ReineWartezeiten(events, "Schwester");
+                var wartenArzt = ReineWartezeiten(events, "Arzt");
                 // Fachliche Bedeutung der ausgegebenen Zeitwerte:
-                // - wartezeitRezeption/Schwester/Arzt: arithmetischer Mittelwert der im
-                //   Kern erfassten Zeit bis zum wirklichen Bedien-/Behandlungsbeginn.
-                //   Je Phase sind darin auch Wege enthalten, nicht nur reine Queue-Zeit.
+                // - reineWartezeitRezeption/Schwester/Arzt: Zeit im Wartebereich bis zum
+                //   Bedien-/Behandlungsbeginn abzüglich der eigenen Patientenbewegung.
+                //   Der Ereignisstrom wird nur ausgewertet; der Simulationsablauf bleibt gleich.
                 //   Es zählen nur tatsächlich begonnene Bedienungen; abgebrochene bzw.
                 //   unbediente Fälle erhalten keinen künstlichen Wartezeitwert null.
+                // Die bisherigen Kernkennzahlen bleiben für andere Auswertungen im JSON erhalten:
+                // - wartezeitRezeption/Schwester/Arzt: bisherige Kernmessung inkl. letzter Wege.
                 // - gesamtprozesszeit: Eintritt bis Austritt bei vollständig abgeschlossenen
                 //   Patientenabläufen, einschließlich Warten, Behandlung und Patientenwegen.
                 // - messungen: jeweilige Stichprobengröße n. An der Rezeption kann ein Patient
@@ -260,9 +265,14 @@ public static class PersonalSzenarienVergleich
                 varianten.Add(new { variante = rollenvergleich ? (dynamisch ? "Mit Rollenwechsel" : "Ohne Rollenwechsel") : (dynamisch ? "Neu" : "Bisher"),
                     personal = zahlen, personen = personen.Length, ankuenfteGleich = true, patienten = ankuenfte.Length,
                     arztBegonnen = d.AnzahlBehandeltHit, arztAbgeschlossen = events.Count(e => e.EventTyp == "beendet_arzt_behandlung"), abgebrochen = d.AnzahlAbgebrochenMiss,
+                    reineWartezeitRezeption = Mittelwert(wartenRezeption.Select(w => w.Minuten).ToList()),
+                    reineWartezeitSchwester = Mittelwert(wartenSchwester.Select(w => w.Minuten).ToList()),
+                    reineWartezeitArzt = Mittelwert(wartenArzt.Select(w => w.Minuten).ToList()),
                     wartezeitRezeption = Mittelwert(d.RezeptionsWartezeiten), wartezeitSchwester = Mittelwert(d.SchwesternWartezeiten), wartezeitArzt = Mittelwert(d.Wartezeiten), gesamtprozesszeit = Mittelwert(d.Gesamtprozesszeiten),
                     maximaleWartezeitRezeption = Maximum(d.RezeptionsWartezeiten), maximaleWartezeitSchwester = Maximum(d.SchwesternWartezeiten), maximaleWartezeitArzt = Maximum(d.Wartezeiten), maximaleGesamtprozesszeit = Maximum(d.Gesamtprozesszeiten),
-                    messungen = new { wartezeitRezeption = d.RezeptionsWartezeiten.Count, wartezeitSchwester = d.SchwesternWartezeiten.Count, wartezeitArzt = d.Wartezeiten.Count, gesamtprozesszeit = d.Gesamtprozesszeiten.Count },
+                    messungen = new { reineWartezeitRezeption = wartenRezeption.Count, reineWartezeitSchwester = wartenSchwester.Count,
+                        reineWartezeitArzt = wartenArzt.Count,
+                        wartezeitRezeption = d.RezeptionsWartezeiten.Count, wartezeitSchwester = d.SchwesternWartezeiten.Count, wartezeitArzt = d.Wartezeiten.Count, gesamtprozesszeit = d.Gesamtprozesszeiten.Count },
                     behandlungsauslastungProzent = 100 * behandlung / (dauer * personen.Length), personenauslastungProzent = arbeit.ToDictionary(p => p.Key, p => 100 * p.Value / dauer),
                     wegeauslastungProzent = 100 * weg.Values.Sum() / (dauer * personen.Length), wegeauslastungProPersonProzent = weg.ToDictionary(p => p.Key, p => 100 * p.Value / dauer) });
             }
@@ -278,8 +288,54 @@ public static class PersonalSzenarienVergleich
         // Metadaten und ausgeschlossene Zugänge. Differenzbalken berechnet die Anzeige
         // daraus als "mit Rollenwechsel minus ohne Rollenwechsel"; ein negativer
         // Zeitunterschied bedeutet eine kürzere mittlere Zeit in der zweiten Variante.
-        return JsonSerializer.Serialize(new { vergleich = "Vorbereiteter Grundriss mit/ohne Rollenwechsel", seed = OriginalSimulation.Seed,
+        return JsonSerializer.Serialize(new { vergleich = "Vorbereiteter Grundriss mit/ohne Rollenwechsel",
+            wartezeitDefinition = "Reine Stationswartezeit pro bedientem Besuch ohne Patientenwege und ohne Bedien-/Behandlungszeit.", seed = OriginalSimulation.Seed,
             oeffnungsdauerMinuten = dauer, resultate, ausgeschlossen = optionen.RootElement.GetProperty("ausgeschlossen") }, new JsonSerializerOptions { WriteIndented = true });
+    }
+
+    /// <summary>
+    /// Ermittelt reine Wartezeiten aus dem unveränderten Ereignisstrom des Kerns.
+    /// Beginn: Ankunft an der Rezeption bzw. im jeweiligen Wartezimmer. Ein Direktzugang
+    /// ohne Wartezimmer beginnt spätestens beim Weg zur Station. Ende: tatsächlicher
+    /// Bedien-/Behandlungsbeginn. Der letzte Patientenweg wird von dieser Spanne abgezogen.
+    /// Warten auf noch anreisendes Personal bleibt Warten; Personalwege werden nicht
+    /// pauschal abgezogen, da der Patient sich währenddessen nicht selbst bewegen muss.
+    /// Nur begonnene Bedienungen werden erfasst; Abbrüche verwerfen die offene Messung.
+    /// </summary>
+    internal static List<(int PatientId, double Minuten)> ReineWartezeiten(IReadOnlyList<SimulationLiveEvent> ereignisse, string rolle)
+    {
+        var (beginn, zweiterBeginn, weg, bedienbeginn) = rolle switch
+        {
+            "Rezeption" => ("betritt_rezeption_warteschlange", "betritt_rezeption_warteschlange", "geht_zum_rezeptionsplatz", "startet_rezeption"),
+            "Schwester" => ("betritt_wartezimmer_schwester", "betritt_schwester_warteschlange", "geht_zur_schwester", "startet_schwester_prozess"),
+            "Arzt" => ("betritt_wartezimmer_fuer_arzt", "betritt_wartezimmer_fuer_arzt", "geht_zum_arzt", "startet_arzt_behandlung"),
+            _ => throw new ArgumentException("Unbekannte Wartezeitrolle: " + rolle)
+        };
+        var offen = new Dictionary<int, (double Beginn, double Weg)>();
+        var messungen = new List<(int PatientId, double Minuten)>();
+        foreach (var e in ereignisse)
+        {
+            if (e.EventTyp is "geht_zum_ausgang" or "verlaesst_klinik" ||
+                e.EventTyp.StartsWith("bricht_ab_", StringComparison.Ordinal) || e.EventTyp.StartsWith("abgewiesen_", StringComparison.Ordinal))
+            {
+                offen.Remove(e.PatientId);
+                continue;
+            }
+            // Wartezimmer und Warteschlangenbeginn können beide für denselben Besuch
+            // auftreten. Der frühere Beginn bleibt erhalten; ein Direktweg ergänzt ihn nur.
+            if (e.EventTyp == beginn || e.EventTyp == zweiterBeginn || e.EventTyp == weg)
+                offen.TryAdd(e.PatientId, (e.Zeit, 0));
+            if (e.EventTyp == weg && offen.TryGetValue(e.PatientId, out var ankunft))
+                offen[e.PatientId] = (ankunft.Beginn, ankunft.Weg + Math.Max(0, e.BewegungsdauerMinuten));
+            if (e.EventTyp == bedienbeginn)
+            {
+                // Ein direkter Bedienbeginn ohne vorherigen Wartebeginn bedeutet null Warten.
+                bool hatBeginn = offen.Remove(e.PatientId, out var intervall);
+                double minuten = hatBeginn ? Math.Max(0, e.Zeit - intervall.Beginn - intervall.Weg) : 0;
+                messungen.Add((e.PatientId, minuten));
+            }
+        }
+        return messungen;
     }
 
     // Pflichtfeld als Text lesen. Fehlende Felder oder ein falscher JSON-Typ führen zu

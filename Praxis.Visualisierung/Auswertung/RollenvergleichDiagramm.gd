@@ -1,10 +1,11 @@
 extends Control
-## Veränderung der mittleren Wartezeiten und Aufenthaltsdauer (mit minus ohne).
+## Veränderung der reinen mittleren Wartezeiten (mit minus ohne).
+## Patientenwege sowie Bedien- und Behandlungszeiten sind nicht enthalten.
 ## Die Klassenattribute halten beide Varianten und den Szenarionamen bereit.
 ## Berechnungen der Simulation bleiben außerhalb dieser reinen Darstellungsklasse.
 
-const BEZEICHNUNGEN := ["Rezeption", "Schwester", "Arzt", "Gesamtprozess"]
-const SCHLUESSEL := ["wartezeitRezeption", "wartezeitSchwester", "wartezeitArzt", "gesamtprozesszeit"]
+const BEZEICHNUNGEN := ["Rezeption", "Schwester", "Arzt"]
+const SCHLUESSEL := ["reineWartezeitRezeption", "reineWartezeitSchwester", "reineWartezeitArzt"]
 const GRUEN := Color("#238356")
 const ORANGE := Color("#bf6730")
 const ACHSE := Color("#a9bac6")
@@ -15,7 +16,7 @@ var _mit: Dictionary = {}
 var _szenario := ""
 
 func _init() -> void:
-	custom_minimum_size = Vector2(420, 256)
+	custom_minimum_size = Vector2(420, 213)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 func anzeigen(ohne: Dictionary, mit: Dictionary, szenario: String) -> void:
@@ -38,7 +39,7 @@ func _draw() -> void:
 			maximum = maxf(maximum, absf(float(_mit[schluessel]) - float(_ohne[schluessel])))
 	maximum = ceilf(maximum)
 	var oben := 36.0
-	var unten := 199.0
+	var unten := 156.0
 	draw_line(Vector2(mitte, oben - 12), Vector2(mitte, unten), ACHSE, 1.5)
 	draw_string(font, Vector2(links, 20), "kürzer", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, GRUEN)
 	draw_string(font, Vector2(mitte - 18, 20), "0", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TEXT)
@@ -47,7 +48,7 @@ func _draw() -> void:
 		var y := oben + i * 43.0
 		draw_string(font, Vector2(4, y + 14), BEZEICHNUNGEN[i], HORIZONTAL_ALIGNMENT_LEFT, 125, 14, TEXT)
 		if _mit.get(SCHLUESSEL[i]) == null or _ohne.get(SCHLUESSEL[i]) == null:
-			draw_string(font, Vector2(links, y + 14), "kein Vergleich: keine abgeschlossenen Fälle", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
+			draw_string(font, Vector2(links, y + 14), "kein Vergleich: keine bedienten Fälle", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
 			continue
 		var wert := float(_mit[SCHLUESSEL[i]]) - float(_ohne[SCHLUESSEL[i]])
 		var ende := mitte + wert / maximum * (halbbreite - 9.0)
@@ -56,6 +57,6 @@ func _draw() -> void:
 			draw_rect(balken, GRUEN if wert < 0.0 else ORANGE)
 		var zahl := "%+.2f min" % wert if absf(wert) >= 0.005 else "0.00 min"
 		draw_string(font, Vector2(rechts + 10, y + 15), zahl, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, TEXT)
-	draw_string(font, Vector2(links, 224), "Differenz: mit Rollenwechsel minus ohne Rollenwechsel", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
-	draw_string(font, Vector2(4, 248), "Szenario: %s · ein Arbeitstag, Seed 42" % _szenario,
+	draw_string(font, Vector2(links, 181), "Reine Wartezeit: mit Rollenwechsel minus ohne Rollenwechsel", HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
+	draw_string(font, Vector2(4, 205), "Szenario: %s · ein Arbeitstag, Seed 42" % _szenario,
 		HORIZONTAL_ALIGNMENT_LEFT, -1, 12, TEXT)
